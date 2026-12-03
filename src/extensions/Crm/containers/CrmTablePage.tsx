@@ -1,7 +1,7 @@
 // Every organisation in a sortable table, with stage and assignees editable
 // in the row. Same filters as the pipeline.
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronUpDownIcon } from '@heroicons/react/24/outline';
 import { Chip, Panel } from '~/common/components/ui';
 import { SelectMenu } from '~/common/components/ui/menus';
@@ -34,6 +34,15 @@ export default function CrmTablePage() {
   const cities = useMemo(() => [...new Set(everyone.map((o) => o.city).filter((c): c is string => !!c))].sort(), [everyone]);
   const [setAssignees] = useSetAssigneesMutation();
   const [creating, setCreating] = useState(false);
+  // ⌘K "New …" lands here with ?new=1: open the dialog, then drop the flag.
+  const [newParams, setNewParams] = useSearchParams();
+  useEffect(() => {
+    if (newParams.get('new') === '1') {
+      setCreating(true);
+      newParams.delete('new');
+      setNewParams(newParams, { replace: true });
+    }
+  }, [newParams, setNewParams]);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'activity', dir: -1 });
 
   const stagePos = useMemo(() => new Map(stages.map((s) => [s.id, s.position])), [stages]);

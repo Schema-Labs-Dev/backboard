@@ -16,7 +16,7 @@ import Sidebar from '~/layout/Sidebar';
 import Spinner from '~/common/components/Spinner';
 import { preloadPages } from '~/routing/lazyPage';
 import TopBar from '~/layout/TopBar';
-import CommandPalette from '~/common/components/CommandPalette';
+import CommandPalette from '~/common/components/CommandMenu';
 import InviteExternalUserModal from '~/extensions/AdminInvite/InviteExternalUserModal';
 import type { SearchResult } from '~/extensions/Search/api';
 import translations from '~/common/translations/en.json';

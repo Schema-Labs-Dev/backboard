@@ -4,7 +4,7 @@
 // Sprint 87 (Iter 4): connects workspace realtime sync to remove boards for all users on delete.
 import { useEffect, useState, useCallback } from 'react';
 import { boardWorkspaceId } from '../../api';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { StarIcon } from '@heroicons/react/24/solid';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
@@ -59,6 +59,15 @@ const BoardListPage = () => {
   useWorkspaceSync({ workspaceId: workspaceId ?? '', token: accessToken ?? '' });
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // ⌘K "New …" lands here with ?new=1: open the dialog, then drop the flag.
+  const [newParams, setNewParams] = useSearchParams();
+  useEffect(() => {
+    if (newParams.get('new') === '1') {
+      setShowCreateModal(true);
+      newParams.delete('new');
+      setNewParams(newParams, { replace: true });
+    }
+  }, [newParams, setNewParams]);
   const [filterText, setFilterText] = useState('');
 
   // ── Toast notifications ───────────────────────────────────────────────────

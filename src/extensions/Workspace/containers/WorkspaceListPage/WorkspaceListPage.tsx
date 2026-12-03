@@ -1,6 +1,6 @@
 // Every workspace you're in: what it's for, who's in it, how much is going on.
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRightIcon, Cog6ToothIcon, PlusIcon, RectangleStackIcon, UsersIcon } from '@heroicons/react/24/outline';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -21,6 +21,15 @@ export default function WorkspaceListPage() {
   const active = useAppSelector(selectActiveWorkspace);
   const status = useAppSelector(selectWorkspacesStatus);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // ⌘K "New …" lands here with ?new=1: open the dialog, then drop the flag.
+  const [newParams, setNewParams] = useSearchParams();
+  useEffect(() => {
+    if (newParams.get('new') === '1') {
+      setShowCreateModal(true);
+      newParams.delete('new');
+      setNewParams(newParams, { replace: true });
+    }
+  }, [newParams, setNewParams]);
 
   const open = (workspaceId: string, path = 'home') => {
     dispatch(setActiveWorkspace(workspaceId));
