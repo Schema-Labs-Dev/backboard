@@ -41,7 +41,9 @@ const BoardListPage = () => {
   const location = useLocation();
   const { workspaceId } = useParams<{ workspaceId: string }>();
 
-  const boards = useAppSelector(visibleBoardsSelector);
+  const allBoards = useAppSelector(visibleBoardsSelector);
+  // Only this workspace's boards, so a workspace switch never shows the last one's.
+  const boards = allBoards.filter((b) => b.workspaceId === workspaceId);
   const showStarredOnly = useAppSelector(showStarredOnlySelector);
   const loading = useAppSelector(fetchBoardsInProgressSelector);
   const error = useAppSelector(fetchBoardsErrorSelector);
@@ -116,7 +118,8 @@ const BoardListPage = () => {
     : boards;
 
   const pageContent = (() => {
-    if (loading) return <p className="text-muted">Loading boards…</p>;
+    // What's already loaded stays on screen while a refresh runs.
+    if (loading && !boards.length) return <p className="text-muted">Loading boards…</p>;
     if (error) return <p className="text-danger">Failed to load boards.</p>;
     if (!boards.length) {
       return (

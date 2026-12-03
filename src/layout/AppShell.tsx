@@ -1,5 +1,5 @@
 // AppShell — sidebar + main content area wrapper used by all private pages.
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -12,12 +12,22 @@ import { selectAuthToken } from '~/extensions/Auth/duck/authDuck';
 import { fetchProfileThunk } from '~/extensions/User/containers/ProfilePage/ProfilePage.duck';
 import { fetchFeatureFlagsThunk } from '~/slices/featureFlagsSlice';
 import Sidebar from '~/layout/Sidebar';
+import Spinner from '~/common/components/Spinner';
+import { preloadPages } from '~/routing/lazyPage';
 import TopBar from '~/layout/TopBar';
 import CommandPalette from '~/common/components/CommandPalette';
 import InviteExternalUserModal from '~/extensions/AdminInvite/InviteExternalUserModal';
 import type { SearchResult } from '~/extensions/Search/api';
 import translations from '~/common/translations/en.json';
 import { boardPath, cardPath } from '~/common/routing/shortUrls';
+
+function PageLoading() {
+  return (
+    <div className="flex h-full min-h-[40vh] items-center justify-center">
+      <Spinner size="md" className="text-primary" />
+    </div>
+  );
+}
 
 export default function AppShell() {
   const dispatch = useAppDispatch();
@@ -32,6 +42,11 @@ export default function AppShell() {
   const isApiDocsRoute = location.pathname.startsWith('/developer/api-docs');
 
   // Load workspace list, user profile, and client feature flags once when the shell mounts
+  // Once signed in, fetch the rest of the app's pages in the background.
+  useEffect(() => {
+    preloadPages();
+  }, []);
+
   useEffect(() => {
     dispatch(fetchWorkspacesThunk());
     dispatch(fetchProfileThunk());
@@ -194,7 +209,10 @@ export default function AppShell() {
         />
 
         <main className="flex-1 overflow-auto">
-          <Outlet />
+          {/* The sidebar and top bar stay put while a page's code loads. */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

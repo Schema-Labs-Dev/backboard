@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPage } from './lazyPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import PrivateRoute from './PrivateRoute';
 import PublicRoute from './PublicRoute';
@@ -9,129 +10,129 @@ import config from '~/config';
 import { DESIGN_SYSTEM_PATH } from '~/extensions/DesignSystem/routes';
 
 // All pages are lazy-loaded — the router shell renders immediately while page chunks load
-const LoginPage = lazy(() =>
+const LoginPage = lazyPage(() =>
   import('~/extensions/Auth/containers/LoginPage/LoginPage').then((m) => ({
     default: m.default,
   }))
 );
-const SignupPage = lazy(() =>
+const SignupPage = lazyPage(() =>
   import('~/extensions/Auth/containers/SignupPage/SignupPage').then((m) => ({
     default: m.default,
   }))
 );
-const WorkspacesPage = lazy(() =>
+const WorkspacesPage = lazyPage(() =>
   import('~/extensions/Workspace/containers/WorkspaceListPage/WorkspaceListPage').then((m) => ({
     default: m.default,
   }))
 );
-const WorkspacePage = lazy(() =>
+const WorkspacePage = lazyPage(() =>
   import('~/extensions/Workspace/containers/WorkspacePage/WorkspacePage').then((m) => ({
     default: m.default,
   }))
 );
-const BoardsPage = lazy(() =>
+const BoardsPage = lazyPage(() =>
   import('~/extensions/Board/containers/BoardListPage/BoardListPage').then((m) => ({
     default: m.default,
   }))
 );
-const BoardPage = lazy(() =>
+const BoardPage = lazyPage(() =>
   import('~/extensions/Board/containers/BoardPage/BoardPage').then((m) => ({
     default: m.default,
   }))
 );
-const NotFoundPage = lazy(() =>
+const NotFoundPage = lazyPage(() =>
   import('~/pages/NotFoundPage').then((m) => ({ default: m.default }))
 );
-const PluginDocsPage = lazy(() =>
+const PluginDocsPage = lazyPage(() =>
   import('~/extensions/DeveloperDocs/containers/PluginDocsPage/PluginDocsPage').then((m) => ({
     default: m.default,
   }))
 );
-const McpDocsPage = lazy(() =>
+const McpDocsPage = lazyPage(() =>
   import('~/extensions/DeveloperDocs/containers/McpDocsPage/McpDocsPage').then((m) => ({
     default: m.default,
   }))
 );
-const ApiDocsPage = lazy(() =>
+const ApiDocsPage = lazyPage(() =>
   import('~/extensions/DeveloperDocs/containers/ApiDocsPage/ApiDocsPage').then((m) => ({
     default: m.default,
   }))
 );
-const CliDocsPage = lazy(() =>
+const CliDocsPage = lazyPage(() =>
   import('~/extensions/DeveloperDocs/containers/CliDocsPage/CliDocsPage').then((m) => ({
     default: m.default,
   }))
 );
-const VerifyEmailPage = lazy(() =>
+const VerifyEmailPage = lazyPage(() =>
   import('~/extensions/Auth/containers/VerifyEmailPage/VerifyEmailPage').then((m) => ({
     default: m.default,
   }))
 );
-const ConfirmEmailChangePage = lazy(() =>
+const ConfirmEmailChangePage = lazyPage(() =>
   import('~/extensions/Auth/containers/ConfirmEmailChangePage/ConfirmEmailChangePage').then(
     (m) => ({
       default: m.default,
     })
   )
 );
-const ForgotPasswordPage = lazy(() =>
+const ForgotPasswordPage = lazyPage(() =>
   import('~/extensions/Auth/containers/ForgotPasswordPage/ForgotPasswordPage').then((m) => ({
     default: m.default,
   }))
 );
-const ResetPasswordPage = lazy(() =>
+const ResetPasswordPage = lazyPage(() =>
   import('~/extensions/Auth/containers/ResetPasswordPage/ResetPasswordPage').then((m) => ({
     default: m.default,
   }))
 );
-const ProfilePage = lazy(() =>
+const ProfilePage = lazyPage(() =>
   import('~/extensions/User/containers/ProfilePage/ProfilePage').then((m) => ({
     default: m.default,
   }))
 );
-const EditProfilePage = lazy(() =>
+const EditProfilePage = lazyPage(() =>
   import('~/extensions/UserProfile/containers/EditProfilePage/EditProfilePage').then((m) => ({
     default: m.default,
   }))
 );
-const PluginDashboardPage = lazy(() =>
+const PluginDashboardPage = lazyPage(() =>
   import('~/extensions/Plugins/containers/PluginDashboardPage/PluginDashboardPage').then((m) => ({
     default: m.default,
   }))
 );
-const StateTransitionsEditorPage = lazy(() =>
+const StateTransitionsEditorPage = lazyPage(() =>
   import('~/extensions/StateTransitions/containers/StateTransitionsEditorPage').then((m) => ({
     default: m.default,
   }))
 );
-const PluginRegistryPage = lazy(() =>
+const PluginRegistryPage = lazyPage(() =>
   import('~/extensions/Plugins/containers/PluginRegistryPage/PluginRegistryPage').then((m) => ({
     default: m.default,
   }))
 );
-const ApiTokenPage = lazy(() =>
+const ApiTokenPage = lazyPage(() =>
   import('~/extensions/ApiToken/containers/ApiTokenPage/ApiTokenPage').then((m) => ({
     default: m.default,
   }))
 );
-const WebhooksRegisterPage = lazy(() =>
+const WebhooksRegisterPage = lazyPage(() =>
   import('~/extensions/Webhooks/containers/WebhooksRegisterPage/WebhooksRegisterPage').then(
     (m) => ({ default: m.default })
   )
 );
-const BillingPage = lazy(() =>
+const BillingPage = lazyPage(() =>
   import('~/extensions/Subscription/containers/BillingPage/BillingPage').then((m) => ({
     default: m.default,
   }))
 );
-const SubscriptionCheckoutPage = lazy(() =>
+const SubscriptionCheckoutPage = lazyPage(() =>
   import('~/extensions/Subscription/containers/SubscriptionCheckoutPage/SubscriptionCheckoutPage').then(
     (m) => ({ default: m.default })
   )
 );
 // Lazy-loaded only when the flag is enabled — avoids bundling in production builds.
 const DesignSystemPage = config.designSystemEnabled
-  ? lazy(() =>
+  ? lazyPage(() =>
       import('~/extensions/DesignSystem/DesignSystemPage').then((m) => ({
         default: m.default,
       }))

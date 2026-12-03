@@ -71,7 +71,7 @@ const WorkspacePage = () => {
     }
   };
 
-  if (loading) {
+  if (loading && workspace?.id !== workspaceId) {
     return (
       <div className="p-6">
         <p className="text-subtle">Loading workspace…</p>
