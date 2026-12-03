@@ -9,6 +9,22 @@ RUN bun install --frozen-lockfile
 FROM deps AS build
 WORKDIR /app
 
+# The client reads VITE_* at build time. On Railway, service variables reach
+# the build only as declared build args, so each one the client uses is listed.
+ARG VITE_APP_URL
+ARG VITE_PLATFORM_ADMIN_EMAILS
+ARG VITE_ALLOW_PUBLIC_ACCESS
+ARG VITE_OAUTH_GOOGLE_ENABLED
+ARG VITE_OAUTH_GITHUB_ENABLED
+ARG VITE_HEALTH_CHECK_ENABLED
+ARG VITE_DESIGN_SYSTEM_ENABLED
+ARG VITE_MAX_ATTACHMENT_SIZE_MB
+ARG VITE_SENTRY_CLIENT_ENABLED
+ARG VITE_SENTRY_CLIENT_DSN
+ARG VITE_SENTRY_ENV
+ARG VITE_SENTRY_RELEASE
+ARG VITE_SENTRY_REPLAY_ENABLED
+
 COPY . .
 RUN bun run build:client
 
@@ -26,7 +42,8 @@ COPY --from=build /app/server        ./server
 COPY --from=build /app/tsconfig.json ./tsconfig.json
 COPY --from=build /app/db            ./db
 COPY --from=build /app/dist          ./dist
-COPY --from=build /app/.env          ./.env
+# No .env in the image: settings come from the host's environment at runtime
+# (Railway service variables), and the repo is public.
 COPY entrypoint.sh                   /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
