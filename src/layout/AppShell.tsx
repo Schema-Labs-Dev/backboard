@@ -6,6 +6,7 @@ import { useAppSelector } from '~/hooks/useAppSelector';
 import {
   fetchWorkspacesThunk,
   selectActiveWorkspaceId,
+  selectWorkspaces,
   setActiveWorkspace,
 } from '~/extensions/Workspace/duck/workspaceDuck';
 import { selectAuthToken } from '~/extensions/Auth/duck/authDuck';
@@ -52,6 +53,18 @@ export default function AppShell() {
     dispatch(fetchProfileThunk());
     dispatch(fetchFeatureFlagsThunk());
   }, [dispatch]);
+
+  // The address decides the workspace: opening another workspace's page (a
+  // link, a bookmark, back/forward) switches the sidebar and pages to it.
+  // Board pages set it from the board's own workspace.
+  const workspaces = useAppSelector(selectWorkspaces);
+  useEffect(() => {
+    const m = location.pathname.match(/^\/workspaces?\/([^/]+)/);
+    const urlWorkspace = m?.[1];
+    if (urlWorkspace && urlWorkspace !== workspaceId && workspaces.some((w) => w.id === urlWorkspace)) {
+      dispatch(setActiveWorkspace(urlWorkspace));
+    }
+  }, [location.pathname, workspaceId, workspaces, dispatch]);
 
   // Close mobile drawer on route change (e.g. nav link clicked or browser back)
   useEffect(() => {
