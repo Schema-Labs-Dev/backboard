@@ -1,0 +1,336 @@
+// Organisations: list (filtered), create, read in full, update, archive and
+// delete, and who looks after each one.
+import { db } from '../../common/db';
+import {
+  apiError,
+  ensureStages,
+  guard,
+  newId,
+  ORG_FIELDS,
+  orgInWorkspace,
+  orgOut,
+  people,
+  PRIORITIES,
+  readJson,
+  text,
+  workspaceUserIds,
+  type OrgRow,
+} from './common';
+
+type AssigneeRow = { organisation_id: string; user_id: string; is_lead: boolean };
+
+/** Assignees for many organisations at once, lead first, with names. */
+async function assigneesFor(orgIds: string[]) {
+  if (!orgIds.length) return new Map<string, ReturnType<typeof shapeAssignee>[]>();
+  const rows = await db<AssigneeRow>('crm_assignees').whereIn('organisation_id', orgIds);
+  const who = await people(rows.map((r) => r.user_id));
+  const out = new Map<string, ReturnType<typeof shapeAssignee>[]>();
+  for (const r of rows) {
+    const p = who.get(r.user_id);
+    if (!p) continue;
+    const list = out.get(r.organisation_id) ?? [];
+    list.push(shapeAssignee(p, r.is_lead));
+    out.set(r.organisation_id, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => Number(b.isLead) - Number(a.isLead));
+  return out;
+}
+
+function shapeAssignee(p: { id: string; name: string | null; email: string; avatarUrl: string | null }, isLead: boolean) {
+  return { userId: p.id, name: p.name, email: p.email, avatarUrl: p.avatarUrl, isLead };
+}
+
+// GET /workspaces/:id/crm/organisations?q=&stageId=&assignee=me|<id>&type=&tier=&priority=&archived=1
+export async function listOrganisations(req: Request, workspaceId: string): Promise<Response> {
+  const access = await guard(req, workspaceId, 'VIEWER');
+  if (access instanceof Response) return access;
+  await ensureStages(workspaceId);
+
+  const url = new URL(req.url);
+  const q = url.searchParams.get('q')?.trim();
+  const stageId = url.searchParams.get('stageId');
+  const assignee = url.searchParams.get('assignee');
+  const type = url.searchParams.get('type');
+  const tier = url.searchParams.get('tier');
+  const priority = url.searchParams.get('priority');
+  const archived = url.searchParams.get('archived') === '1';
+
+  const query = db<OrgRow>('crm_organisations as o').where('o.workspace_id', workspaceId).select('o.*');
+  if (archived) query.whereNotNull('o.archived_at');
+  else query.whereNull('o.archived_at');
+  if (q) {
+    const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    query.where((w) =>
+      w.whereILike('o.name', like).orWhereILike('o.city', like).orWhereILike('o.segment', like).orWhereILike('o.instagram', like)
+    );
+  }
+  if (stageId) query.where('o.stage_id', stageId);
+  if (type) query.where('o.type', type);
+  if (tier) query.where('o.tier', tier);
+  if (priority) query.where('o.priority', priority);
+  if (assignee) {
+    const userId = assignee === 'me' ? access.userId : assignee;
+    if (assignee === 'none') {
+      query.whereNotExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id'));
+    } else {
+      query.whereExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id').andWhere('a.user_id', userId));
+    }
+  }
+  query.orderBy([{ column: 'o.updated_at', order: 'desc' }]).limit(2000);
+
+  const orgs = await query;
+  const ids = orgs.map((o) => o.id);
+  const [assignees, contactCounts, lastActivity, nextDue] = await Promise.all([
+    assigneesFor(ids),
+    ids.length
+      ? db('crm_contacts').whereIn('organisation_id', ids).groupBy('organisation_id').select('organisation_id').count('* as n')
+      : [],
+    ids.length
+      ? db('crm_activities')
+          .whereIn('organisation_id', ids)
+          .whereNot('kind', 'created')
+          .groupBy('organisation_id')
+          .select('organisation_id')
+          .max('occurred_at as at')
+      : [],
+    ids.length
+      ? db('crm_activities')
+          .whereIn('organisation_id', ids)
+          .whereNull('done_at')
+          .whereNotNull('due_at')
+          .groupBy('organisation_id')
+          .select('organisation_id')
+          .min('due_at as at')
+      : [],
+  ]);
+  const count = new Map((contactCounts as { organisation_id: string; n: string | number }[]).map((r) => [r.organisation_id, Number(r.n)]));
+  const last = new Map((lastActivity as { organisation_id: string; at: string }[]).map((r) => [r.organisation_id, r.at]));
+  const next = new Map((nextDue as { organisation_id: string; at: string }[]).map((r) => [r.organisation_id, r.at]));
+
+  return Response.json({
+    data: orgs.map((o) => ({
+      ...orgOut(o),
+      assignees: assignees.get(o.id) ?? [],
+      contactCount: count.get(o.id) ?? 0,
+      lastActivityAt: last.get(o.id) ?? null,
+      nextFollowUpAt: next.get(o.id) ?? null,
+    })),
+  });
+}
+
+/** Apply the editable fields in `body` to a row, validating each. Returns the update or an error. */
+function changes(body: Record<string, unknown>): Record<string, unknown> | Response {
+  const out: Record<string, unknown> = {};
+  for (const [key, [column, max]] of Object.entries(ORG_FIELDS)) {
+    const v = text(body[key], max);
+    if (v !== undefined) out[column] = v;
+  }
+  if ('name' in out && !out.name) return apiError(422, 'validation-error', 'Name is required');
+  if ('type' in out && !out.type) out.type = 'partner';
+  if (out.tier !== undefined && out.tier !== null && !['A', 'B', 'C'].includes(String(out.tier).toUpperCase())) {
+    return apiError(422, 'validation-error', 'Tier must be A, B or C');
+  }
+  if (typeof out.tier === 'string') out.tier = out.tier.toUpperCase();
+  if (body.priority !== undefined) {
+    if (!PRIORITIES.includes(String(body.priority))) return apiError(422, 'validation-error', 'Priority must be high, medium or low');
+    out.priority = body.priority;
+  }
+  return out;
+}
+
+// POST /workspaces/:id/crm/organisations
+export async function createOrganisation(req: Request, workspaceId: string): Promise<Response> {
+  const access = await guard(req, workspaceId, 'MEMBER');
+  if (access instanceof Response) return access;
+  const body = await readJson<Record<string, unknown>>(req);
+  if (body instanceof Response) return body;
+  if (!text(body.name, 200)) return apiError(422, 'validation-error', 'Name is required');
+
+  const fields = changes(body);
+  if (fields instanceof Response) return fields;
+  const stages = await ensureStages(workspaceId);
+  const stageId = typeof body.stageId === 'string' && stages.some((s) => s.id === body.stageId) ? body.stageId : stages[0]?.id ?? null;
+  const members = await workspaceUserIds(workspaceId);
+  const assigneeIds = Array.isArray(body.assigneeIds)
+    ? [...new Set(body.assigneeIds.filter((x): x is string => typeof x === 'string' && members.has(x)))]
+    : [access.userId];
+
+  const id = newId();
+  const now = new Date().toISOString();
+  await db.transaction(async (trx) => {
+    await trx('crm_organisations').insert({
+      id,
+      workspace_id: workspaceId,
+      type: 'partner',
+      ...fields,
+      stage_id: stageId,
+      stage_changed_at: now,
+      created_by: access.userId,
+      created_at: now,
+      updated_at: now,
+    });
+    if (assigneeIds.length) {
+      await trx('crm_assignees').insert(assigneeIds.map((userId, i) => ({ organisation_id: id, user_id: userId, is_lead: i === 0 })));
+    }
+    await trx('crm_activities').insert({
+      id: newId(),
+      workspace_id: workspaceId,
+      organisation_id: id,
+      actor_id: access.userId,
+      kind: 'created',
+      occurred_at: now,
+    });
+  });
+  return getOrganisation(new Request(req.url, { headers: req.headers }), workspaceId, id, 201);
+}
+
+// GET /workspaces/:id/crm/organisations/:orgId — everything about one organisation.
+export async function getOrganisation(req: Request, workspaceId: string, orgId: string, status = 200): Promise<Response> {
+  const access = await guard(req, workspaceId, 'VIEWER');
+  if (access instanceof Response) return access;
+  const org = await orgInWorkspace(workspaceId, orgId);
+  if (!org) return apiError(404, 'crm-organisation-not-found', 'Organisation not found');
+
+  const [assignees, contacts, activities, cards] = await Promise.all([
+    assigneesFor([orgId]),
+    db('crm_contacts').where({ organisation_id: orgId }).orderBy([{ column: 'is_primary', order: 'desc' }, 'name']),
+    db('crm_activities').where({ organisation_id: orgId }).orderBy('occurred_at', 'desc').limit(200),
+    db('crm_card_links as l')
+      .join('cards as c', 'c.id', 'l.card_id')
+      .join('lists as li', 'li.id', 'c.list_id')
+      .join('boards as b', 'b.id', 'li.board_id')
+      .where('l.organisation_id', orgId)
+      .where('b.workspace_id', workspaceId)
+      .select('c.id', 'c.title', 'c.due_date', 'c.due_complete', 'c.archived', 'li.title as list_title', 'b.id as board_id', 'b.title as board_title', 'b.short_id as board_short_id', 'c.short_id as card_short_id'),
+  ]);
+  const who = await people(activities.flatMap((a: { actor_id: string; owner_id: string }) => [a.actor_id, a.owner_id]));
+  const stages = await ensureStages(workspaceId);
+  const stageName = new Map(stages.map((s) => [s.id, s.name]));
+
+  return Response.json(
+    {
+      data: {
+        ...orgOut(org),
+        assignees: assignees.get(orgId) ?? [],
+        contacts: contacts.map((c: Record<string, unknown>) => ({
+          id: c.id,
+          name: c.name,
+          role: c.role,
+          phone: c.phone,
+          whatsapp: c.whatsapp,
+          email: c.email,
+          instagram: c.instagram,
+          notes: c.notes,
+          isPrimary: c.is_primary,
+        })),
+        activities: activities.map((a: Record<string, unknown>) => {
+          const body = a.body as string | null;
+          return {
+            id: a.id,
+            kind: a.kind,
+            body: a.kind === 'stage_change' && body ? body.replace(/[a-f0-9-]{36}/g, (sid) => stageName.get(sid) ?? 'a removed stage') : body,
+            occurredAt: a.occurred_at,
+            nextStep: a.next_step,
+            dueAt: a.due_at,
+            doneAt: a.done_at,
+            contactId: a.contact_id,
+            actor: a.actor_id ? who.get(a.actor_id as string) ?? null : null,
+            owner: a.owner_id ? who.get(a.owner_id as string) ?? null : null,
+          };
+        }),
+        cards: cards.map((c: Record<string, unknown>) => ({
+          id: c.id,
+          shortId: c.card_short_id,
+          title: c.title,
+          dueDate: c.due_date,
+          dueComplete: c.due_complete,
+          archived: c.archived,
+          listTitle: c.list_title,
+          boardId: c.board_id,
+          boardShortId: c.board_short_id,
+          boardTitle: c.board_title,
+        })),
+      },
+    },
+    { status }
+  );
+}
+
+// PATCH /workspaces/:id/crm/organisations/:orgId
+export async function updateOrganisation(req: Request, workspaceId: string, orgId: string): Promise<Response> {
+  const access = await guard(req, workspaceId, 'MEMBER');
+  if (access instanceof Response) return access;
+  const org = await orgInWorkspace(workspaceId, orgId);
+  if (!org) return apiError(404, 'crm-organisation-not-found', 'Organisation not found');
+  const body = await readJson<Record<string, unknown>>(req);
+  if (body instanceof Response) return body;
+
+  const fields = changes(body);
+  if (fields instanceof Response) return fields;
+  const now = new Date().toISOString();
+
+  // A stage move is recorded on the timeline.
+  let stageMove: { from: string | null; to: string } | null = null;
+  if (typeof body.stageId === 'string' && body.stageId !== org.stage_id) {
+    const stages = await ensureStages(workspaceId);
+    if (!stages.some((s) => s.id === body.stageId)) return apiError(422, 'validation-error', 'Unknown stage');
+    fields.stage_id = body.stageId;
+    fields.stage_changed_at = now;
+    stageMove = { from: org.stage_id, to: body.stageId };
+  }
+  if (body.archived === true) fields.archived_at = org.archived_at ?? now;
+  if (body.archived === false) fields.archived_at = null;
+  if (!Object.keys(fields).length) return apiError(422, 'validation-error', 'Nothing to update');
+
+  await db.transaction(async (trx) => {
+    await trx('crm_organisations').where({ id: orgId }).update({ ...fields, updated_at: now });
+    if (stageMove) {
+      await trx('crm_activities').insert({
+        id: newId(),
+        workspace_id: workspaceId,
+        organisation_id: orgId,
+        actor_id: access.userId,
+        kind: 'stage_change',
+        body: `${stageMove.from ?? ''} → ${stageMove.to}`,
+        occurred_at: now,
+      });
+    }
+  });
+  return getOrganisation(new Request(req.url, { headers: req.headers }), workspaceId, orgId);
+}
+
+// DELETE /workspaces/:id/crm/organisations/:orgId — admins only; archive is the everyday option.
+export async function deleteOrganisation(req: Request, workspaceId: string, orgId: string): Promise<Response> {
+  const access = await guard(req, workspaceId, 'ADMIN');
+  if (access instanceof Response) return access;
+  const deleted = await db('crm_organisations').where({ id: orgId, workspace_id: workspaceId }).delete();
+  if (!deleted) return apiError(404, 'crm-organisation-not-found', 'Organisation not found');
+  return new Response(null, { status: 204 });
+}
+
+// PUT /workspaces/:id/crm/organisations/:orgId/assignees  { userIds: string[], leadId?: string }
+export async function setAssignees(req: Request, workspaceId: string, orgId: string): Promise<Response> {
+  const access = await guard(req, workspaceId, 'MEMBER');
+  if (access instanceof Response) return access;
+  const org = await orgInWorkspace(workspaceId, orgId);
+  if (!org) return apiError(404, 'crm-organisation-not-found', 'Organisation not found');
+  const body = await readJson<{ userIds?: unknown; leadId?: unknown }>(req);
+  if (body instanceof Response) return body;
+  if (!Array.isArray(body.userIds)) return apiError(422, 'validation-error', 'userIds must be a list');
+
+  const members = await workspaceUserIds(workspaceId);
+  const userIds = [...new Set(body.userIds.filter((x): x is string => typeof x === 'string'))];
+  const outsider = userIds.find((u) => !members.has(u));
+  if (outsider) return apiError(422, 'validation-error', 'Assignees must be members of the workspace');
+  const leadId = typeof body.leadId === 'string' && userIds.includes(body.leadId) ? body.leadId : userIds[0];
+
+  await db.transaction(async (trx) => {
+    await trx('crm_assignees').where({ organisation_id: orgId }).delete();
+    if (userIds.length) {
+      await trx('crm_assignees').insert(userIds.map((u) => ({ organisation_id: orgId, user_id: u, is_lead: u === leadId })));
+    }
+    await trx('crm_organisations').where({ id: orgId }).update({ updated_at: new Date().toISOString() });
+  });
+  const assignees = await assigneesFor([orgId]);
+  return Response.json({ data: assignees.get(orgId) ?? [] });
+}

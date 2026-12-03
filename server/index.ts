@@ -23,6 +23,7 @@ import { aiEditOrchestratorRouter } from './extensions/aiEditOrchestrator/api/in
 import { sprintGenerationRouter } from './extensions/sprintGeneration/api/index';
 import { asBuiltSyncRouter } from './extensions/asBuiltSync/api/index';
 import { labelRouter } from './extensions/label/api/index';
+import { crmRouter } from './extensions/crm/index';
 import { handleWsUpgrade, wsHandlers } from './extensions/realtime/api/index';
 import { handlePropagationPing } from './extensions/realtime/api/metrics';
 import { commentRouter } from './extensions/comment/api/index';
@@ -236,6 +237,10 @@ async function router(req: Request): Promise<Response> {
   // before label router to avoid route conflicts.
   const asBuiltSyncResponse = await asBuiltSyncRouter(req, path);
   if (asBuiltSyncResponse) return asBuiltSyncResponse;
+
+  // Backboard CRM (organisations, contacts, activities, pipeline).
+  const crmResponse = await crmRouter(req, path);
+  if (crmResponse) return crmResponse;
 
   const labelResponse = await labelRouter(req, path);
   if (labelResponse) return labelResponse;
