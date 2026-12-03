@@ -22,10 +22,10 @@ export async function adminInviteEmail({
   plainPassword,
   loginUrl,
 }: AdminInviteEmailParams): Promise<EmailPayload> {
-  const subject = 'You have been invited to ChimeDeck';
+  const subject = 'You have been invited to Backboard';
 
   const text = [
-    `You have been invited to ChimeDeck by ${inviterName}.`,
+    `You have been invited to Backboard by ${inviterName}.`,
     '',
     'Your login details:',
     `  Email:    ${newUserEmail}`,
