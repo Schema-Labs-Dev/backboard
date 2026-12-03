@@ -16,6 +16,9 @@ import {
   workspaceUserIds,
   type OrgRow,
 } from './common';
+import { healthFor } from './health';
+import { insertTask, logSystem, readNextStep, tasksOut } from './tasks';
+import { notify, orgLink } from './notify';
 
 type AssigneeRow = { organisation_id: string; user_id: string; is_lead: boolean };
 
@@ -91,41 +94,31 @@ export async function listOrganisations(req: Request, workspaceId: string): Prom
 
   const orgs = await query;
   const ids = orgs.map((o) => o.id);
-  const [assignees, contactCounts, lastActivity, nextDue] = await Promise.all([
+  const [assignees, contactCounts, health] = await Promise.all([
     assigneesFor(ids),
     ids.length
       ? db('crm_contacts').whereIn('organisation_id', ids).groupBy('organisation_id').select('organisation_id').count('* as n')
       : [],
-    ids.length
-      ? db('crm_activities')
-          .whereIn('organisation_id', ids)
-          .whereNot('kind', 'created')
-          .groupBy('organisation_id')
-          .select('organisation_id')
-          .max('occurred_at as at')
-      : [],
-    ids.length
-      ? db('crm_activities')
-          .whereIn('organisation_id', ids)
-          .whereNull('done_at')
-          .whereNotNull('due_at')
-          .groupBy('organisation_id')
-          .select('organisation_id')
-          .min('due_at as at')
-      : [],
+    healthFor(workspaceId, orgs),
   ]);
   const count = new Map((contactCounts as { organisation_id: string; n: string | number }[]).map((r) => [r.organisation_id, Number(r.n)]));
-  const last = new Map((lastActivity as { organisation_id: string; at: string }[]).map((r) => [r.organisation_id, r.at]));
-  const next = new Map((nextDue as { organisation_id: string; at: string }[]).map((r) => [r.organisation_id, r.at]));
+
+  // Health filters: ?health=stale,overdue,no_next_step,no_lead (any of).
+  const healthFilter = many('health');
+  const rows = healthFilter.length ? orgs.filter((o) => health.get(o.id)?.flags.some((f) => healthFilter.includes(f))) : orgs;
 
   return Response.json({
-    data: orgs.map((o) => ({
-      ...orgOut(o),
-      assignees: assignees.get(o.id) ?? [],
-      contactCount: count.get(o.id) ?? 0,
-      lastActivityAt: last.get(o.id) ?? null,
-      nextFollowUpAt: next.get(o.id) ?? null,
-    })),
+    data: rows.map((o) => {
+      const h = health.get(o.id);
+      return {
+        ...orgOut(o),
+        assignees: assignees.get(o.id) ?? [],
+        contactCount: count.get(o.id) ?? 0,
+        lastActivityAt: h?.lastTouchAt ?? null,
+        nextFollowUpAt: h?.nextTaskAt ?? null,
+        health: h ?? null,
+      };
+    }),
   });
 }
 
@@ -166,6 +159,10 @@ export async function createOrganisation(req: Request, workspaceId: string): Pro
     ? [...new Set(body.assigneeIds.filter((x): x is string => typeof x === 'string' && members.has(x)))]
     : [access.userId];
 
+  // The first next step, when given (the form offers it).
+  const firstStep = await readNextStep(workspaceId, body.nextStep, assigneeIds[0] ?? access.userId);
+  if (firstStep instanceof Response) return firstStep;
+
   const id = newId();
   const now = new Date().toISOString();
   await db.transaction(async (trx) => {
@@ -191,7 +188,14 @@ export async function createOrganisation(req: Request, workspaceId: string): Pro
       kind: 'created',
       occurred_at: now,
     });
+    if (firstStep) await insertTask(trx, { workspaceId, orgId: id, actorId: access.userId, ...firstStep });
   });
+  for (const userId of assigneeIds) {
+    await notify({ userId, actorId: access.userId, type: 'crm_org_assigned', title: `${String(fields.name)}${userId === assigneeIds[0] ? ' (you lead it)' : ''}`, link: orgLink(workspaceId, id) });
+  }
+  if (firstStep) {
+    await notify({ userId: firstStep.assigneeId, actorId: access.userId, type: 'crm_task_assigned', title: `“${firstStep.title}” for ${String(fields.name)}`, link: orgLink(workspaceId, id) });
+  }
   return getOrganisation(new Request(req.url, { headers: req.headers }), workspaceId, id, 201);
 }
 
@@ -202,7 +206,7 @@ export async function getOrganisation(req: Request, workspaceId: string, orgId: 
   const org = await orgInWorkspace(workspaceId, orgId);
   if (!org) return apiError(404, 'crm-organisation-not-found', 'Organisation not found');
 
-  const [assignees, contacts, activities, cards] = await Promise.all([
+  const [assignees, contacts, activities, cards, tasks, commentCount, health] = await Promise.all([
     assigneesFor([orgId]),
     db('crm_contacts').where({ organisation_id: orgId }).orderBy([{ column: 'is_primary', order: 'desc' }, 'name']),
     db('crm_activities').where({ organisation_id: orgId }).orderBy('occurred_at', 'desc').limit(200),
@@ -213,8 +217,18 @@ export async function getOrganisation(req: Request, workspaceId: string, orgId: 
       .where('l.organisation_id', orgId)
       .where('b.workspace_id', workspaceId)
       .select('c.id', 'c.title', 'c.due_date', 'c.due_complete', 'c.archived', 'li.title as list_title', 'b.id as board_id', 'b.title as board_title', 'b.short_id as board_short_id', 'c.short_id as card_short_id'),
+    db('crm_tasks')
+      .where({ organisation_id: orgId })
+      .where((w) => w.where('status', 'open').orWhere('completed_at', '>', new Date(Date.now() - 90 * 864e5).toISOString()))
+      .orderByRaw("status = 'open' desc, due_at asc nulls last, completed_at desc")
+      .limit(100),
+    db('crm_comments').where({ organisation_id: orgId }).count('* as n').first(),
+    healthFor(workspaceId, [org]),
   ]);
-  const who = await people(activities.flatMap((a: { actor_id: string; owner_id: string }) => [a.actor_id, a.owner_id]));
+  // System lines name people as {user:id}; resolve them here.
+  const mentioned = activities.flatMap((a: { body: string | null }) => [...(a.body ?? '').matchAll(/\{user:([^}]+)\}/g)].map((m) => m[1] as string));
+  const who = await people([...activities.flatMap((a: { actor_id: string; owner_id: string }) => [a.actor_id, a.owner_id]), ...mentioned]);
+  const named = (s: string | null) => (s ? s.replace(/\{user:([^}]+)\}/g, (_, id: string) => who.get(id)?.name ?? who.get(id)?.email ?? 'someone') : s);
   const stages = await ensureStages(workspaceId);
   const stageName = new Map(stages.map((s) => [s.id, s.name]));
 
@@ -239,7 +253,8 @@ export async function getOrganisation(req: Request, workspaceId: string, orgId: 
           return {
             id: a.id,
             kind: a.kind,
-            body: a.kind === 'stage_change' && body ? body.replace(/[a-f0-9-]{36}/g, (sid) => stageName.get(sid) ?? 'a removed stage') : body,
+            body: a.kind === 'stage_change' && body ? body.replace(/[a-f0-9-]{36}/g, (sid) => stageName.get(sid) ?? 'a removed stage') : named(body),
+            meta: a.meta ?? null,
             occurredAt: a.occurred_at,
             nextStep: a.next_step,
             dueAt: a.due_at,
@@ -249,6 +264,9 @@ export async function getOrganisation(req: Request, workspaceId: string, orgId: 
             owner: a.owner_id ? who.get(a.owner_id as string) ?? null : null,
           };
         }),
+        tasks: await tasksOut(tasks),
+        commentCount: Number((commentCount as { n?: string } | undefined)?.n ?? 0),
+        health: health.get(orgId) ?? null,
         cards: cards.map((c: Record<string, unknown>) => ({
           id: c.id,
           shortId: c.card_short_id,
@@ -280,14 +298,27 @@ export async function updateOrganisation(req: Request, workspaceId: string, orgI
   if (fields instanceof Response) return fields;
   const now = new Date().toISOString();
 
-  // A stage move is recorded on the timeline.
-  let stageMove: { from: string | null; to: string } | null = null;
+  // A stage move is recorded on the timeline and in the stage history.
+  // Moving into an open stage that asks for it needs a next step (unless one
+  // is already open); moving into a lost stage needs a reason.
+  let stageMove: { from: string | null; to: string; reason: string | null } | null = null;
+  let nextStep: Awaited<ReturnType<typeof readNextStep>> = null;
   if (typeof body.stageId === 'string' && body.stageId !== org.stage_id) {
     const stages = await ensureStages(workspaceId);
-    if (!stages.some((s) => s.id === body.stageId)) return apiError(422, 'validation-error', 'Unknown stage');
+    const target = stages.find((s) => s.id === body.stageId);
+    if (!target) return apiError(422, 'validation-error', 'Unknown stage');
+    nextStep = await readNextStep(workspaceId, body.nextStep, access.userId);
+    if (nextStep instanceof Response) return nextStep;
+    const reason = text(body.lostReason, 1000) ?? null;
+    if (target.kind === 'lost' && !reason) return apiError(422, 'crm-lost-reason-required', 'Say why it was lost');
+    if (target.kind === 'open' && (target.requires_next_step ?? true) && !nextStep) {
+      const open = await db('crm_tasks').where({ organisation_id: orgId, status: 'open' }).first('id');
+      if (!open) return apiError(422, 'crm-next-step-required', `Moving to ${target.name} needs a next step`);
+    }
     fields.stage_id = body.stageId;
     fields.stage_changed_at = now;
-    stageMove = { from: org.stage_id, to: body.stageId };
+    if (target.kind === 'lost') fields.lost_reason = reason;
+    stageMove = { from: org.stage_id, to: body.stageId, reason };
   }
   if (body.archived === true) fields.archived_at = org.archived_at ?? now;
   if (body.archived === false) fields.archived_at = null;
@@ -302,11 +333,25 @@ export async function updateOrganisation(req: Request, workspaceId: string, orgI
         organisation_id: orgId,
         actor_id: access.userId,
         kind: 'stage_change',
-        body: `${stageMove.from ?? ''} → ${stageMove.to}`,
+        body: `${stageMove.from ?? ''} → ${stageMove.to}${stageMove.reason ? ` · ${stageMove.reason}` : ''}`,
         occurred_at: now,
       });
+      await trx('crm_stage_history').insert({
+        id: newId(),
+        workspace_id: workspaceId,
+        organisation_id: orgId,
+        from_stage_id: stageMove.from,
+        to_stage_id: stageMove.to,
+        actor_id: access.userId,
+        reason: stageMove.reason,
+        at: now,
+      });
     }
+    if (nextStep) await insertTask(trx, { workspaceId, orgId, actorId: access.userId, ...nextStep });
   });
+  if (nextStep && nextStep.assigneeId !== access.userId) {
+    await notify({ userId: nextStep.assigneeId, actorId: access.userId, type: 'crm_task_assigned', title: `“${nextStep.title}” for ${org.name}`, link: orgLink(workspaceId, orgId) });
+  }
   return getOrganisation(new Request(req.url, { headers: req.headers }), workspaceId, orgId);
 }
 
@@ -335,13 +380,31 @@ export async function setAssignees(req: Request, workspaceId: string, orgId: str
   if (outsider) return apiError(422, 'validation-error', 'Assignees must be members of the workspace');
   const leadId = typeof body.leadId === 'string' && userIds.includes(body.leadId) ? body.leadId : userIds[0];
 
+  const before = await db<AssigneeRow>('crm_assignees').where({ organisation_id: orgId });
+  const beforeIds = before.map((r) => r.user_id);
+  const beforeLead = before.find((r) => r.is_lead)?.user_id ?? null;
+  const added = userIds.filter((u) => !beforeIds.includes(u));
+  const removed = beforeIds.filter((u) => !userIds.includes(u));
+
   await db.transaction(async (trx) => {
     await trx('crm_assignees').where({ organisation_id: orgId }).delete();
     if (userIds.length) {
       await trx('crm_assignees').insert(userIds.map((u) => ({ organisation_id: orgId, user_id: u, is_lead: u === leadId })));
     }
     await trx('crm_organisations').where({ id: orgId }).update({ updated_at: new Date().toISOString() });
+    // Who looks after it is part of the record.
+    const parts: string[] = [];
+    if (added.length) parts.push(`added ${added.map((u) => `{user:${u}}`).join(', ')}`);
+    if (removed.length) parts.push(`removed ${removed.map((u) => `{user:${u}}`).join(', ')}`);
+    if ((leadId ?? null) !== beforeLead) parts.push(leadId ? `made {user:${leadId}} the lead` : 'left it without a lead');
+    if (parts.length) await logSystem(trx, { workspaceId, orgId, actorId: access.userId, body: parts.join('; '), meta: { added, removed, lead: leadId ?? null } });
   });
+  for (const u of added) {
+    await notify({ userId: u, actorId: access.userId, type: 'crm_org_assigned', title: `${org.name}${u === leadId ? ' (you lead it)' : ''}`, link: orgLink(workspaceId, orgId) });
+  }
+  if (leadId && leadId !== beforeLead && !added.includes(leadId)) {
+    await notify({ userId: leadId, actorId: access.userId, type: 'crm_org_assigned', title: `${org.name} (you lead it now)`, link: orgLink(workspaceId, orgId) });
+  }
   const assignees = await assigneesFor([orgId]);
   return Response.json({ data: assignees.get(orgId) ?? [] });
 }

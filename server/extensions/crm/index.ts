@@ -26,6 +26,9 @@ import {
   updateContact,
   updateStage,
 } from './records';
+import { createTask, deleteTask, listTasks, updateTask } from './tasks';
+import { createComment, deleteComment, listComments, updateComment } from './comments';
+import { team } from './health';
 
 const BASE = /^\/api\/v1\/workspaces\/([^/]+)\/crm(\/.*)?$/;
 
@@ -52,6 +55,11 @@ export async function crmRouter(req: Request, pathname: string): Promise<Respons
     if (orgId && parts[2] === 'assignees' && parts.length === 3 && method === 'PUT') return setAssignees(req, ws, orgId);
     if (orgId && parts[2] === 'contacts' && parts.length === 3 && method === 'POST') return createContact(req, ws, orgId);
     if (orgId && parts[2] === 'activities' && parts.length === 3 && method === 'POST') return createActivity(req, ws, orgId);
+    if (orgId && parts[2] === 'tasks' && parts.length === 3 && method === 'POST') return createTask(req, ws, orgId);
+    if (orgId && parts[2] === 'comments' && parts.length === 3) {
+      if (method === 'GET') return listComments(req, ws, orgId);
+      if (method === 'POST') return createComment(req, ws, orgId);
+    }
     if (orgId && parts[2] === 'cards') {
       if (parts.length === 3 && method === 'POST') return linkCard(req, ws, orgId);
       if (parts.length === 4 && method === 'DELETE') return unlinkCard(req, ws, orgId, parts[3] as string);
@@ -62,6 +70,19 @@ export async function crmRouter(req: Request, pathname: string): Promise<Respons
     if (method === 'PATCH') return updateContact(req, ws, parts[1]);
     if (method === 'DELETE') return deleteContact(req, ws, parts[1]);
   }
+
+  if (parts[0] === 'tasks') {
+    if (parts.length === 1 && method === 'GET') return listTasks(req, ws);
+    if (parts[1] && parts.length === 2) {
+      if (method === 'PATCH') return updateTask(req, ws, parts[1]);
+      if (method === 'DELETE') return deleteTask(req, ws, parts[1]);
+    }
+  }
+  if (parts[0] === 'comments' && parts[1] && parts.length === 2) {
+    if (method === 'PATCH') return updateComment(req, ws, parts[1]);
+    if (method === 'DELETE') return deleteComment(req, ws, parts[1]);
+  }
+  if (parts[0] === 'team' && parts.length === 1 && method === 'GET') return team(req, ws);
 
   if (parts[0] === 'activities' && parts[1] && parts.length === 2) {
     if (method === 'PATCH') return updateActivity(req, ws, parts[1]);

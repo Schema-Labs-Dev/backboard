@@ -78,18 +78,33 @@ const DEFAULT_STAGES: { name: string; color: string; kind: 'open' | 'won' | 'los
   { name: 'Lost', color: '#e5484d', kind: 'lost' },
 ];
 
-export type StageRow = { id: string; workspace_id: string; name: string; color: string; kind: string; position: number };
+export type StageRow = { id: string; workspace_id: string; name: string; color: string; kind: string; position: number; rot_days?: number | null; requires_next_step?: boolean };
 
 /** The workspace's stages in order, creating the defaults the first time. */
 export async function ensureStages(workspaceId: string, trx: Knex | Knex.Transaction = db): Promise<StageRow[]> {
   const existing = await trx<StageRow>('crm_stages').where({ workspace_id: workspaceId }).orderBy('position');
   if (existing.length) return existing;
-  const rows = DEFAULT_STAGES.map((s, i) => ({ id: newId(), workspace_id: workspaceId, ...s, position: i }));
+  const rows = DEFAULT_STAGES.map((s, i) => ({
+    id: newId(),
+    workspace_id: workspaceId,
+    ...s,
+    position: i,
+    rot_days: s.kind === 'open' ? 14 : null,
+    requires_next_step: s.kind === 'open',
+  }));
   await trx('crm_stages').insert(rows).onConflict('id').ignore();
   return trx<StageRow>('crm_stages').where({ workspace_id: workspaceId }).orderBy('position');
 }
 
-export const stageOut = (s: StageRow) => ({ id: s.id, name: s.name, color: s.color, kind: s.kind, position: s.position });
+export const stageOut = (s: StageRow) => ({
+  id: s.id,
+  name: s.name,
+  color: s.color,
+  kind: s.kind,
+  position: s.position,
+  rotDays: s.rot_days ?? null,
+  requiresNextStep: s.requires_next_step ?? s.kind === 'open',
+});
 
 export type OrgRow = {
   id: string;
@@ -117,6 +132,7 @@ export type OrgRow = {
   source: string | null;
   created_by: string | null;
   stage_changed_at: string | null;
+  lost_reason?: string | null;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
@@ -148,6 +164,7 @@ export const orgOut = (o: OrgRow) => ({
   source: o.source,
   createdBy: o.created_by,
   stageChangedAt: o.stage_changed_at,
+  lostReason: o.lost_reason ?? null,
   archivedAt: o.archived_at,
   createdAt: o.created_at,
   updatedAt: o.updated_at,

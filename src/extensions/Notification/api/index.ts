@@ -33,7 +33,7 @@ export type NotificationType =
 export interface Notification {
   id: string;
   type: NotificationType | (string & {});
-  source_type: 'card_description' | 'comment' | 'board_activity';
+  source_type: 'card_description' | 'comment' | 'board_activity' | 'crm';
   source_id: string;
   card_id: string | null;
   emoji?: string | null;
@@ -42,6 +42,9 @@ export interface Notification {
   board_title: string | null;
   /** Destination list name — populated for card_moved notifications */
   list_title: string | null;
+  /** CRM notices: their own line of text, and the page to open. */
+  title?: string | null;
+  link?: string | null;
   /** Assignment/unassignment target from board activity payload, when available. */
   target_user_id?: string | null;
   target_user_name?: string | null;

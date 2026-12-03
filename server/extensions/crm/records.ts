@@ -15,6 +15,8 @@ import {
   workspaceUserIds,
   type StageRow,
 } from './common';
+import { insertTask, listTasks, updateTask } from './tasks';
+import { notify, orgLink } from './notify';
 
 // ── Contacts ───────────────────────────────────────────────────────────────
 
@@ -111,23 +113,30 @@ export async function createActivity(req: Request, workspaceId: string, orgId: s
   }
   const contactId = typeof body.contactId === 'string' ? body.contactId : null;
 
+  // What happened is the activity; what comes next is a task with an owner.
   const id = newId();
   await db.transaction(async (trx) => {
-    await trx('crm_activities').insert({
-      id,
-      workspace_id: workspaceId,
-      organisation_id: orgId,
-      contact_id: contactId,
-      actor_id: access.userId,
-      kind,
-      body: note,
-      occurred_at: occurredAt,
-      next_step: nextStep,
-      due_at: dueAt ?? null,
-      owner_id: nextStep || dueAt ? ownerId : null,
-    });
+    if (note) {
+      await trx('crm_activities').insert({
+        id,
+        workspace_id: workspaceId,
+        organisation_id: orgId,
+        contact_id: contactId,
+        actor_id: access.userId,
+        kind,
+        body: note,
+        occurred_at: occurredAt,
+      });
+    }
+    if (nextStep && ownerId) {
+      await insertTask(trx, { workspaceId, orgId, actorId: access.userId, title: nextStep, dueAt: dueAt ?? null, assigneeId: ownerId, contactId });
+    }
     await trx('crm_organisations').where({ id: orgId }).update({ updated_at: new Date().toISOString() });
   });
+  if (nextStep && ownerId && ownerId !== access.userId) {
+    const org = await orgInWorkspace(workspaceId, orgId);
+    await notify({ userId: ownerId, actorId: access.userId, type: 'crm_task_assigned', title: `“${nextStep}” for ${org?.name ?? 'an organisation'}`, link: orgLink(workspaceId, orgId) });
+  }
   return Response.json({ data: { id } }, { status: 201 });
 }
 
@@ -136,7 +145,15 @@ export async function updateActivity(req: Request, workspaceId: string, activity
   const access = await guard(req, workspaceId, 'MEMBER');
   if (access instanceof Response) return access;
   const activity = await db('crm_activities').where({ id: activityId, workspace_id: workspaceId }).first();
-  if (!activity) return apiError(404, 'crm-activity-not-found', 'Activity not found');
+  if (!activity) {
+    // Follow-ups are tasks now; older screens still tick them through here.
+    const task = await db('crm_tasks').where({ id: activityId, workspace_id: workspaceId }).first('id');
+    if (!task) return apiError(404, 'crm-activity-not-found', 'Activity not found');
+    const legacy = await readJson<Record<string, unknown>>(req);
+    if (legacy instanceof Response) return legacy;
+    const forward = legacy.done === true ? { status: 'done', outcome: text(legacy.outcome, 5000) ?? 'Done' } : legacy.done === false ? { status: 'open' } : legacy;
+    return updateTask(new Request(req.url, { method: 'PATCH', headers: req.headers, body: JSON.stringify(forward) }), workspaceId, activityId);
+  }
   const body = await readJson<Record<string, unknown>>(req);
   if (body instanceof Response) return body;
   const fields: Record<string, unknown> = {};
@@ -160,7 +177,7 @@ export async function deleteActivity(req: Request, workspaceId: string, activity
   if (!activity) return apiError(404, 'crm-activity-not-found', 'Activity not found');
   const admin = access.role === 'ADMIN' || access.role === 'OWNER';
   if (activity.actor_id !== access.userId && !admin) return apiError(403, 'forbidden', 'Only the author or an admin can delete this');
-  if (activity.kind === 'created' || activity.kind === 'stage_change') return apiError(422, 'validation-error', 'History entries stay');
+  if (activity.kind === 'created' || activity.kind === 'stage_change' || activity.kind === 'system') return apiError(422, 'validation-error', 'History entries stay');
   await db('crm_activities').where({ id: activityId }).delete();
   return new Response(null, { status: 204 });
 }
@@ -169,28 +186,26 @@ export async function deleteActivity(req: Request, workspaceId: string, activity
 export async function listFollowUps(req: Request, workspaceId: string): Promise<Response> {
   const access = await guard(req, workspaceId, 'VIEWER');
   if (access instanceof Response) return access;
+  // Follow-ups are open tasks; this keeps the older shape for the screens that use it.
   const owner = new URL(req.url).searchParams.get('owner') ?? 'me';
-  const query = db('crm_activities as a')
-    .join('crm_organisations as o', 'o.id', 'a.organisation_id')
-    .where('a.workspace_id', workspaceId)
-    .whereNull('a.done_at')
-    .whereNull('o.archived_at')
-    .where((w) => w.whereNotNull('a.due_at').orWhereNotNull('a.next_step'))
-    .select('a.id', 'a.next_step', 'a.due_at', 'a.kind', 'a.owner_id', 'a.occurred_at', 'o.id as organisation_id', 'o.name as organisation_name', 'o.stage_id')
-    .orderByRaw('a.due_at asc nulls last')
-    .limit(500);
-  if (owner === 'me') query.where('a.owner_id', access.userId);
-  const rows = await query;
-  const who = await people(rows.map((r: { owner_id: string }) => r.owner_id));
+  const url = new URL(req.url);
+  url.searchParams.set('assignee', owner === 'me' ? 'me' : 'all');
+  url.searchParams.set('status', 'open');
+  const res = await listTasks(new Request(url.toString(), { headers: req.headers }), workspaceId);
+  if (!res.ok) return res;
+  const { data } = (await res.json()) as { data: { id: string; title: string; dueAt: string | null; assignee: unknown; createdAt: string; organisation?: unknown; priority: string; overdue: boolean; escalated: boolean }[] };
   return Response.json({
-    data: rows.map((r: Record<string, unknown>) => ({
-      id: r.id,
-      nextStep: r.next_step,
-      dueAt: r.due_at,
-      kind: r.kind,
-      loggedAt: r.occurred_at,
-      owner: r.owner_id ? who.get(r.owner_id as string) ?? null : null,
-      organisation: { id: r.organisation_id, name: r.organisation_name, stageId: r.stage_id },
+    data: data.map((t) => ({
+      id: t.id,
+      nextStep: t.title,
+      dueAt: t.dueAt,
+      kind: 'task',
+      loggedAt: t.createdAt,
+      owner: t.assignee,
+      organisation: t.organisation,
+      priority: t.priority,
+      overdue: t.overdue,
+      escalated: t.escalated,
     })),
   });
 }
@@ -232,6 +247,8 @@ export async function updateStage(req: Request, workspaceId: string, stageId: st
   if (name) fields.name = name;
   if (typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color)) fields.color = body.color;
   if (['open', 'won', 'lost'].includes(String(body.kind))) fields.kind = body.kind;
+  if (body.rotDays === null || (typeof body.rotDays === 'number' && body.rotDays >= 1 && body.rotDays <= 365)) fields.rot_days = body.rotDays;
+  if (typeof body.requiresNextStep === 'boolean') fields.requires_next_step = body.requiresNextStep;
   if (!Object.keys(fields).length) return apiError(422, 'validation-error', 'Nothing to update');
   const n = await db('crm_stages').where({ id: stageId, workspace_id: workspaceId }).update(fields);
   if (!n) return apiError(404, 'crm-stage-not-found', 'Stage not found');
@@ -290,8 +307,8 @@ export async function summary(req: Request, workspaceId: string): Promise<Respon
       .count('* as n'),
     db('crm_activities').where({ workspace_id: workspaceId, kind: 'stage_change' }).where('occurred_at', '>=', weekAgo).count('* as n').first(),
     db('crm_activities').where({ workspace_id: workspaceId }).whereIn('kind', LOGGABLE).where('occurred_at', '>=', weekAgo).count('* as n').first(),
-    db('crm_activities').where({ workspace_id: workspaceId }).whereNull('done_at').where('due_at', '<', new Date().toISOString()).count('* as n').first(),
-    db('crm_activities').where({ workspace_id: workspaceId, owner_id: access.userId }).whereNull('done_at').whereNotNull('due_at').count('* as n').first(),
+    db('crm_tasks').where({ workspace_id: workspaceId, status: 'open' }).where('due_at', '<', new Date().toISOString()).count('* as n').first(),
+    db('crm_tasks').where({ workspace_id: workspaceId, status: 'open', assignee_id: access.userId }).count('* as n').first(),
   ]);
   const who = await people((byAssignee as { user_id: string }[]).map((r) => r.user_id));
   const n = (r: unknown) => Number((r as { n?: string | number } | undefined)?.n ?? 0);

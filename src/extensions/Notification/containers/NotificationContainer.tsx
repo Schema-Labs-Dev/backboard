@@ -240,6 +240,9 @@ export default function NotificationContainer() {
         navigate(search ? `${cardUrl}?${search}` : cardUrl);
       } else if (notification.board_id) {
         navigate(boardPath({ id: notification.board_id, short_id: n.board_short_id ?? null }));
+      } else if (notification.link?.startsWith('/')) {
+        // CRM notices open their organisation (only ever an in-app path).
+        navigate(notification.link);
       }
     },
     [navigate]
