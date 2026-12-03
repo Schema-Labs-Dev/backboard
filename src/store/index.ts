@@ -23,6 +23,7 @@ import {
   boardNotificationTypePreferencesApi,
   apiTokenApi,
   webhooksApi,
+  crmApi,
   stateTransitionsApi,
   healthCheckTabReducer,
 } from '../reducers';
@@ -65,6 +66,7 @@ export const store = configureStore({
     [boardNotificationTypePreferencesApi.reducerPath]: boardNotificationTypePreferencesApi.reducer,
     [apiTokenApi.reducerPath]: apiTokenApi.reducer,
     [webhooksApi.reducerPath]: webhooksApi.reducer,
+    [crmApi.reducerPath]: crmApi.reducer,
     [stateTransitionsApi.reducerPath]: stateTransitionsApi.reducer,
     search: searchReducer,
     healthCheckTab: healthCheckTabReducer,
@@ -88,6 +90,7 @@ export const store = configureStore({
       boardNotificationTypePreferencesApi.middleware,
       apiTokenApi.middleware,
       webhooksApi.middleware,
+      crmApi.middleware,
       stateTransitionsApi.middleware
     ),
 });

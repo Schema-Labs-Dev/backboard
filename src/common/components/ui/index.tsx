@@ -18,7 +18,7 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 }
 
 /** The white, rounded card content sits in. */
-export function Panel({ children, className }: { children: ReactNode; className?: string }) {
+export function Panel({ children, className }: { children: ReactNode; className?: string | undefined }) {
   return <div className={cn('overflow-hidden rounded-2xl border border-border bg-bg-surface', className)}>{children}</div>;
 }
 

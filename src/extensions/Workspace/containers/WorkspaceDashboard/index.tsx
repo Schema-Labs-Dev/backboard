@@ -3,6 +3,7 @@
 // filters them), but they also lose the Create Board button and see a (guest)
 // badge on each board card.
 import { useEffect, useState } from 'react';
+import { boardWorkspaceId } from '~/extensions/Board/api';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
@@ -33,7 +34,7 @@ const WorkspaceDashboard = () => {
   const { workspaceId } = useParams<{ workspaceId: string }>();
 
   const allBoards = useAppSelector(visibleBoardsSelector);
-  const boards = allBoards.filter((b) => b.workspaceId === workspaceId);
+  const boards = allBoards.filter((b) => boardWorkspaceId(b) === workspaceId);
   const showStarredOnly = useAppSelector(showStarredOnlySelector);
   const loading = useAppSelector(fetchBoardsInProgressSelector);
   const error = useAppSelector(fetchBoardsErrorSelector);

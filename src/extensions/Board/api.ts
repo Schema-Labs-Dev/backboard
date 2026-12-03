@@ -266,3 +266,16 @@ export async function patchBoardIntegrations({
     settings
   );
 }
+
+/**
+ * A board's workspace. The list endpoint returns raw rows (`workspace_id`),
+ * though the type says `workspaceId`; read either.
+ */
+export function boardWorkspaceId(b: Board): string | undefined {
+  return b.workspaceId ?? (b as unknown as { workspace_id?: string }).workspace_id;
+}
+
+/** The short id used in board links, when the row has one. */
+export function boardShortId(b: Board): string {
+  return (b as unknown as { short_id?: string; shortId?: string }).short_id ?? (b as unknown as { shortId?: string }).shortId ?? b.id;
+}

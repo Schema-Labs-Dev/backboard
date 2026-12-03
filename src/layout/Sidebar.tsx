@@ -8,6 +8,10 @@ import {
   ChevronRightIcon,
   PlusIcon,
   RectangleStackIcon,
+  HomeIcon,
+  FunnelIcon,
+  BuildingStorefrontIcon,
+  CheckCircleIcon,
   UsersIcon,
   BuildingOfficeIcon,
   PuzzlePieceIcon,
@@ -202,7 +206,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
 
   const handleSwitchWorkspace = (workspaceId: string) => {
     dispatch(setActiveWorkspace(workspaceId));
-    navigate(`/workspaces/${workspaceId}/boards`);
+    navigate(`/workspaces/${workspaceId}/home`);
     setSwitcherOpen(false);
   };
 
@@ -392,7 +396,16 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
 
           {activeWorkspace ? (
             <ul className="space-y-0.5">
-              <SectionHeading collapsed={collapsed}>Workspace</SectionHeading>
+              {!isGuest && (
+                <NavItem
+                  to={`/workspaces/${activeWorkspace.id}/home`}
+                  icon={<HomeIcon className="h-[18px] w-[18px]" />}
+                  label="Home"
+                  collapsed={collapsed}
+                  onNavigate={onClose}
+                />
+              )}
+              <SectionHeading collapsed={collapsed}>Work</SectionHeading>
               <NavItem
                 to={`/workspaces/${activeWorkspace.id}/boards`}
                 icon={<RectangleStackIcon className="h-[18px] w-[18px]" />}
@@ -411,6 +424,34 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   end
                   onNavigate={onClose}
                 />
+              )}
+              {/* The CRM: the organisations we work with, and what's next with each. */}
+              {!isGuest && (
+                <>
+                  <SectionHeading collapsed={collapsed}>CRM</SectionHeading>
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm`}
+                    icon={<FunnelIcon className="h-[18px] w-[18px]" />}
+                    label="Pipeline"
+                    collapsed={collapsed}
+                    end
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/table`}
+                    icon={<BuildingStorefrontIcon className="h-[18px] w-[18px]" />}
+                    label="Organisations"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/follow-ups`}
+                    icon={<CheckCircleIcon className="h-[18px] w-[18px]" />}
+                    label="Follow-ups"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                </>
               )}
               {subscriptionsEnabled && (
                 <NavItem

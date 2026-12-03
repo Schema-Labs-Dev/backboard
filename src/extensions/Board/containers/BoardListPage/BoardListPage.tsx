@@ -3,6 +3,7 @@
 // Sprint 87: reads navigate state to display success toast after board-deletion redirect.
 // Sprint 87 (Iter 4): connects workspace realtime sync to remove boards for all users on delete.
 import { useEffect, useState, useCallback } from 'react';
+import { boardWorkspaceId } from '../../api';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { StarIcon } from '@heroicons/react/24/solid';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -43,7 +44,7 @@ const BoardListPage = () => {
 
   const allBoards = useAppSelector(visibleBoardsSelector);
   // Only this workspace's boards, so a workspace switch never shows the last one's.
-  const boards = allBoards.filter((b) => b.workspaceId === workspaceId);
+  const boards = allBoards.filter((b) => boardWorkspaceId(b) === workspaceId);
   const showStarredOnly = useAppSelector(showStarredOnlySelector);
   const loading = useAppSelector(fetchBoardsInProgressSelector);
   const error = useAppSelector(fetchBoardsErrorSelector);
