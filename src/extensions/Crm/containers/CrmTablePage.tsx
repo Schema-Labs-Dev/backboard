@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronUpDownIcon } from '@heroicons/react/24/outline';
 import { Chip, Panel } from '~/common/components/ui';
+import { SelectMenu } from '~/common/components/ui/menus';
 import { cn } from '~/common/utils/cn';
 import {
   useMembersQuery,
@@ -114,21 +115,15 @@ export default function CrmTablePage() {
                       {o.instagram ? <p className="truncate text-xs text-subtle">{o.instagram}</p> : null}
                     </td>
                     <td className="px-4 py-2.5">
-                      <label className="relative inline-flex items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 hover:border-border">
-                        <StageDot stage={stages.find((s) => s.id === o.stageId)} />
-                        <select
-                          aria-label={`Stage for ${o.name}`}
-                          value={o.stageId ?? ''}
-                          onChange={(e) => void update({ workspaceId, id: o.id, body: { stageId: e.target.value } })}
-                          className="cursor-pointer appearance-none bg-transparent pr-1 text-sm text-base outline-none"
-                        >
-                          {stages.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <SelectMenu
+                        variant="quiet"
+                        size="sm"
+                        ariaLabel={`Stage for ${o.name}`}
+                        value={o.stageId ?? ''}
+                        onChange={(v) => void update({ workspaceId, id: o.id, body: { stageId: v } })}
+                        options={stages.map((st) => ({ value: st.id, label: st.name, leading: <StageDot stage={st} /> }))}
+                        width={220}
+                      />
                     </td>
                     <td className="px-4 py-2.5">
                       <AssigneePicker

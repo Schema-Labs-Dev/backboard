@@ -7,7 +7,8 @@ import Button from '~/common/components/Button';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { selectAuthUser } from '~/extensions/Auth/duck/authDuck';
 import { useCreateOrganisationMutation, useMembersQuery, useStagesQuery, type Priority } from '../crm.api';
-import { AssigneePicker, AssigneeStack, fieldInput, Label, TYPES } from './parts';
+import { SelectMenu } from '~/common/components/ui/menus';
+import { AssigneePicker, AssigneeStack, fieldInput, Label, PriorityMark, StageDot, TYPES } from './parts';
 
 export default function NewOrganisationModal({
   workspaceId,
@@ -109,24 +110,12 @@ export default function NewOrganisationModal({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="org-type">Type</Label>
-                  <select id="org-type" value={type} onChange={(e) => setType(e.target.value)} className={fieldInput}>
-                    {TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Label>Type</Label>
+                  <SelectMenu ariaLabel="Type" value={type} onChange={setType} options={TYPES.map((t) => ({ value: t.value, label: t.label }))} />
                 </div>
                 <div>
-                  <Label htmlFor="org-stage">Stage</Label>
-                  <select id="org-stage" value={stageId || defaultStageId || stages[0]?.id || ''} onChange={(e) => setStageId(e.target.value)} className={fieldInput}>
-                    {stages.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Label>Stage</Label>
+                  <SelectMenu ariaLabel="Stage" value={stageId || defaultStageId || stages[0]?.id || ''} onChange={setStageId} options={stages.map((st) => ({ value: st.id, label: st.name, leading: <StageDot stage={st} /> }))} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -135,21 +124,12 @@ export default function NewOrganisationModal({
                   <input id="org-city" value={city} onChange={(e) => setCity(e.target.value)} className={fieldInput} />
                 </div>
                 <div>
-                  <Label htmlFor="org-tier">Tier</Label>
-                  <select id="org-tier" value={tier} onChange={(e) => setTier(e.target.value)} className={fieldInput}>
-                    <option value="">None</option>
-                    <option value="A">A</option>
-                    <option value="B">B</option>
-                    <option value="C">C</option>
-                  </select>
+                  <Label>Tier</Label>
+                  <SelectMenu ariaLabel="Tier" value={tier} onChange={setTier} options={[{ value: '', label: 'None' }, { value: 'A', label: 'A' }, { value: 'B', label: 'B' }, { value: 'C', label: 'C' }]} />
                 </div>
                 <div>
-                  <Label htmlFor="org-priority">Priority</Label>
-                  <select id="org-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={fieldInput}>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
+                  <Label>Priority</Label>
+                  <SelectMenu ariaLabel="Priority" value={priority} onChange={(v) => setPriority(v as Priority)} options={(['high', 'medium', 'low'] as const).map((p) => ({ value: p, label: p[0]!.toUpperCase() + p.slice(1), leading: <PriorityMark priority={p} /> }))} />
                 </div>
               </div>
               <div>

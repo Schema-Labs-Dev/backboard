@@ -20,6 +20,7 @@ import {
 import Button from '~/common/components/Button';
 import Spinner from '~/common/components/Spinner';
 import { Avatar, Chip, Panel, PanelHeader } from '~/common/components/ui';
+import { SelectMenu, type Option } from '~/common/components/ui/menus';
 import { cn } from '~/common/utils/cn';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { selectAuthUser } from '~/extensions/Auth/duck/authDuck';
@@ -118,17 +119,11 @@ function InlineField({
   );
 }
 
-function SelectField({ label, value, options, onSave }: { label: string; value: string; options: { value: string; label: string }[]; onSave: (v: string) => void }) {
+function SelectField({ label, value, options, onSave }: { label: string; value: string; options: Option[]; onSave: (v: string) => void }) {
   return (
     <div className="grid grid-cols-[104px_1fr] items-center gap-2 py-1">
       <span className="text-[12px] font-medium text-subtle">{label}</span>
-      <select value={value} onChange={(e) => onSave(e.target.value)} className="h-8 w-full rounded-lg border border-transparent bg-transparent px-1.5 text-sm text-base outline-none hover:border-border focus:border-primary">
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <SelectMenu variant="quiet" size="sm" ariaLabel={label} value={value} options={options} onChange={onSave} />
     </div>
   );
 }
@@ -204,27 +199,23 @@ function Composer({ org, workspaceId }: { org: OrganisationDetail; workspaceId: 
           <div className="grid gap-2 sm:grid-cols-[1fr_150px_170px]">
             <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="Next step (optional), e.g. Send the deck" className={fieldInput} />
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due" className={fieldInput} />
-            <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Who does the next step" className={fieldInput}>
-              <option value="">{me ? 'Me' : 'Owner'}</option>
-              {members
-                .filter((m) => m.userId !== me?.id)
-                .map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {personName(m)}
-                  </option>
-                ))}
-            </select>
+            <SelectMenu
+              ariaLabel="Who does the next step"
+              value={owner}
+              onChange={setOwner}
+              options={[{ value: '', label: 'Me' }, ...members.filter((m) => m.userId !== me?.id).map((m) => ({ value: m.userId, label: personName(m) }))]}
+            />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             {org.contacts.length ? (
-              <select value={contactId} onChange={(e) => setContactId(e.target.value)} aria-label="With" className={cn(fieldInput, 'w-auto')}>
-                <option value="">With: no one in particular</option>
-                {org.contacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    With {c.name}
-                  </option>
-                ))}
-              </select>
+              <div className="w-64">
+                <SelectMenu
+                  ariaLabel="With"
+                  value={contactId}
+                  onChange={setContactId}
+                  options={[{ value: '', label: 'With: no one in particular' }, ...org.contacts.map((c) => ({ value: c.id, label: `With ${c.name}` }))]}
+                />
+              </div>
             ) : (
               <span />
             )}
@@ -427,16 +418,15 @@ export default function CrmOrganisationPage() {
             className="-ml-2 w-full rounded-lg border border-transparent bg-transparent px-2 text-[26px] font-semibold tracking-[-0.02em] text-base outline-none hover:border-border focus:border-primary"
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg-surface px-2 py-1 text-sm">
-              <StageDot stage={stage} />
-              <select value={org.stageId ?? ''} onChange={(e) => save({ stageId: e.target.value })} aria-label="Stage" className="cursor-pointer appearance-none bg-transparent font-medium text-base outline-none">
-                {stages.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectMenu
+              size="sm"
+              ariaLabel="Stage"
+              value={org.stageId ?? ''}
+              onChange={(v) => save({ stageId: v })}
+              options={stages.map((st) => ({ value: st.id, label: st.name, leading: <StageDot stage={st} /> }))}
+              className="w-auto font-medium"
+              width={220}
+            />
             <Chip>{typeLabel(org.type)}</Chip>
             {org.tier ? <Chip tone="blue">Tier {org.tier}</Chip> : null}
             <span className="inline-flex items-center gap-1.5 text-xs text-subtle">
