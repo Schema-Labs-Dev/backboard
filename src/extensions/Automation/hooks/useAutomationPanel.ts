@@ -15,7 +15,9 @@ export function useAutomationPanel(): AutomationPanelState {
   const [activeTab, setActiveTab] = useState<AutomationTab>('rules');
 
   const openPanel = useCallback((tab: AutomationTab = 'rules') => {
-    setActiveTab(tab);
+    // Used directly as an onClick, this used to receive the click event as the
+    // tab, and the panel opened on no tab at all (blank).
+    setActiveTab(typeof tab === 'string' ? tab : 'rules');
     setIsOpen(true);
   }, []);
 

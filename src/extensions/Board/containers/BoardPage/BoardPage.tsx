@@ -999,7 +999,7 @@ const BoardPage = () => {
             connectionState={connectionState}
             pollingActive={pollingActive}
             onTitleSave={handleTitleSave}
-            onOpenAutomation={automationPanel.openPanel}
+            onOpenAutomation={() => automationPanel.openPanel()}
             hasBackground={!!board.background}
             useParentGlass={!!board.background}
             isGuest={isGuest}
