@@ -111,6 +111,9 @@ export default function CrmPipelinePage() {
   const { data: members = [] } = useMembersQuery(workspaceId);
   const { data: orgs = [], isLoading } = useOrganisationsQuery({ workspaceId, filters });
   const [update] = useUpdateOrganisationMutation();
+  // Cities to filter by: the ones the workspace's organisations are in.
+  const { data: everyone = [] } = useOrganisationsQuery({ workspaceId });
+  const cities = useMemo(() => [...new Set(everyone.map((o) => o.city).filter((c): c is string => !!c))].sort(), [everyone]);
   const [newIn, setNewIn] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Organisation | null>(null);
 
@@ -140,6 +143,8 @@ export default function CrmPipelinePage() {
         title="Pipeline"
         description={isLoading ? 'Loading…' : `${orgs.length} organisations, ${open} still in play`}
         members={members}
+        stages={stages}
+        cities={cities}
         view="pipeline"
         onNew={() => setNewIn(stages[0]?.id ?? '')}
       />

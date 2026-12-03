@@ -28,6 +28,9 @@ export default function CrmTablePage() {
   const { data: members = [] } = useMembersQuery(workspaceId);
   const { data: orgs = [], isLoading } = useOrganisationsQuery({ workspaceId, filters });
   const [update] = useUpdateOrganisationMutation();
+  // Cities to filter by: the ones the workspace's organisations are in.
+  const { data: everyone = [] } = useOrganisationsQuery({ workspaceId });
+  const cities = useMemo(() => [...new Set(everyone.map((o) => o.city).filter((c): c is string => !!c))].sort(), [everyone]);
   const [setAssignees] = useSetAssigneesMutation();
   const [creating, setCreating] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'activity', dir: -1 });
@@ -77,6 +80,8 @@ export default function CrmTablePage() {
         title="Organisations"
         description={isLoading ? 'Loading…' : `${orgs.length} organisations`}
         members={members}
+        stages={stages}
+        cities={cities}
         view="table"
         onNew={() => setCreating(true)}
       />

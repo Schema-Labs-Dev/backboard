@@ -40,7 +40,8 @@ function shapeAssignee(p: { id: string; name: string | null; email: string; avat
   return { userId: p.id, name: p.name, email: p.email, avatarUrl: p.avatarUrl, isLead };
 }
 
-// GET /workspaces/:id/crm/organisations?q=&stageId=&assignee=me|<id>&type=&tier=&priority=&archived=1
+// GET /workspaces/:id/crm/organisations?q=&stageId=&assignee=me|none|<id>&type=&tier=&priority=&city=&archived=1
+// (every filter but q takes a comma-separated list)
 export async function listOrganisations(req: Request, workspaceId: string): Promise<Response> {
   const access = await guard(req, workspaceId, 'VIEWER');
   if (access instanceof Response) return access;
@@ -48,11 +49,14 @@ export async function listOrganisations(req: Request, workspaceId: string): Prom
 
   const url = new URL(req.url);
   const q = url.searchParams.get('q')?.trim();
-  const stageId = url.searchParams.get('stageId');
-  const assignee = url.searchParams.get('assignee');
-  const type = url.searchParams.get('type');
-  const tier = url.searchParams.get('tier');
-  const priority = url.searchParams.get('priority');
+  // Each filter takes one value or several, comma-separated ("any of").
+  const many = (k: string) => (url.searchParams.get(k) ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+  const stageIds = many('stageId');
+  const assigneeFilter = many('assignee');
+  const types = many('type');
+  const tiers = many('tier');
+  const priorities = many('priority');
+  const cities = many('city');
   const archived = url.searchParams.get('archived') === '1';
 
   const query = db<OrgRow>('crm_organisations as o').where('o.workspace_id', workspaceId).select('o.*');
@@ -64,17 +68,24 @@ export async function listOrganisations(req: Request, workspaceId: string): Prom
       w.whereILike('o.name', like).orWhereILike('o.city', like).orWhereILike('o.segment', like).orWhereILike('o.instagram', like)
     );
   }
-  if (stageId) query.where('o.stage_id', stageId);
-  if (type) query.where('o.type', type);
-  if (tier) query.where('o.tier', tier);
-  if (priority) query.where('o.priority', priority);
-  if (assignee) {
-    const userId = assignee === 'me' ? access.userId : assignee;
-    if (assignee === 'none') {
-      query.whereNotExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id'));
-    } else {
-      query.whereExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id').andWhere('a.user_id', userId));
-    }
+  if (stageIds.length) query.whereIn('o.stage_id', stageIds);
+  if (types.length) query.whereIn('o.type', types);
+  if (priorities.length) query.whereIn('o.priority', priorities);
+  if (cities.length) query.whereIn('o.city', cities);
+  if (tiers.length) {
+    const named = tiers.filter((t) => t !== 'none');
+    query.where((w) => {
+      if (named.length) w.whereIn('o.tier', named);
+      if (tiers.includes('none')) w.orWhereNull('o.tier');
+    });
+  }
+  if (assigneeFilter.length) {
+    // "Any of these people", where "none" means unassigned and "me" the caller.
+    const ids = assigneeFilter.filter((a) => a !== 'none').map((a) => (a === 'me' ? access.userId : a));
+    query.where((w) => {
+      if (ids.length) w.whereExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id').whereIn('a.user_id', ids));
+      if (assigneeFilter.includes('none')) w.orWhereNotExists(db('crm_assignees as a').whereRaw('a.organisation_id = o.id'));
+    });
   }
   query.orderBy([{ column: 'o.updated_at', order: 'desc' }]).limit(2000);
 

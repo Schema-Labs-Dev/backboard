@@ -146,6 +146,7 @@ export interface OrganisationFilters {
   type?: string;
   tier?: string;
   priority?: string;
+  city?: string;
   archived?: boolean;
 }
 

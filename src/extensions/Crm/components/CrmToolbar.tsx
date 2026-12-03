@@ -1,24 +1,42 @@
 // The CRM's header and filter row, shared by the pipeline and the table.
-// Filters live in the URL, so a filtered view can be shared or bookmarked.
+// Filters live in the URL (comma-separated values), so a view can be shared.
 import { useMemo } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { MagnifyingGlassIcon, PlusIcon, Squares2X2Icon, TableCellsIcon } from '@heroicons/react/24/outline';
+import {
+  BuildingStorefrontIcon,
+  FlagIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+  PlusIcon,
+  Squares2X2Icon,
+  StarIcon,
+  TableCellsIcon,
+  UserIcon,
+  ViewColumnsIcon,
+} from '@heroicons/react/24/outline';
 import Button from '~/common/components/Button';
+import { Avatar } from '~/common/components/ui';
+import { FilterBar, type FilterField } from '~/common/components/ui/menus';
 import { cn } from '~/common/utils/cn';
-import type { Member, OrganisationFilters } from '../crm.api';
-import { personName, TYPES } from './parts';
+import { useAppSelector } from '~/hooks/useAppSelector';
+import { selectAuthUser } from '~/extensions/Auth/duck/authDuck';
+import type { Member, OrganisationFilters, Stage } from '../crm.api';
+import { personName, PriorityMark, StageDot, TYPES } from './parts';
 
-export function useCrmFilters(): [OrganisationFilters, (patch: Partial<Record<keyof OrganisationFilters, string | undefined>>) => void] {
+const KEYS = ['q', 'stageId', 'assignee', 'type', 'tier', 'priority', 'city'] as const;
+type Key = (typeof KEYS)[number];
+
+export function useCrmFilters(): [OrganisationFilters & { city?: string }, (patch: Partial<Record<Key, string | undefined>>) => void] {
   const [params, setParams] = useSearchParams();
-  const filters = useMemo<OrganisationFilters>(() => {
-    const f: OrganisationFilters = {};
-    for (const k of ['q', 'stageId', 'assignee', 'type', 'tier', 'priority'] as const) {
+  const filters = useMemo(() => {
+    const f: Record<string, string> = {};
+    for (const k of KEYS) {
       const v = params.get(k);
       if (v) f[k] = v;
     }
-    return f;
+    return f as OrganisationFilters & { city?: string };
   }, [params]);
-  const set = (patch: Partial<Record<keyof OrganisationFilters, string | undefined>>) => {
+  const set = (patch: Partial<Record<Key, string | undefined>>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v);
@@ -29,14 +47,16 @@ export function useCrmFilters(): [OrganisationFilters, (patch: Partial<Record<ke
   return [filters, set];
 }
 
-const select =
-  'h-9 rounded-lg border border-border bg-bg-surface pl-2.5 pr-7 text-sm text-base outline-none hover:border-border-strong focus:border-primary';
+const list = (v: string | undefined) => (v ? v.split(',').filter(Boolean) : []);
+const icon = (C: typeof UserIcon) => <C className="h-4 w-4" />;
 
 export default function CrmToolbar({
   workspaceId,
   title,
   description,
   members,
+  stages,
+  cities,
   view,
   onNew,
 }: {
@@ -44,12 +64,61 @@ export default function CrmToolbar({
   title: string;
   description: string;
   members: Member[];
+  stages: Stage[];
+  cities: string[];
   view: 'pipeline' | 'table';
   onNew: () => void;
 }) {
   const [filters, setFilter] = useCrmFilters();
   const { search } = useLocation();
-  const active = Object.values(filters).some(Boolean);
+  const me = useAppSelector(selectAuthUser);
+  const mine = filters.assignee === 'me';
+
+  const fields: FilterField[] = [
+    ...(view === 'table'
+      ? [
+          {
+            key: 'stageId',
+            label: 'Stage',
+            icon: icon(ViewColumnsIcon),
+            options: stages.map((s) => ({ value: s.id, label: s.name, leading: <StageDot stage={s} /> })),
+          },
+        ]
+      : []),
+    {
+      key: 'assignee',
+      label: 'Assignee',
+      icon: icon(UserIcon),
+      options: [
+        { value: 'me', label: 'Me', leading: <Avatar name={me?.name ?? 'Me'} size={20} /> },
+        { value: 'none', label: 'No one', leading: <span className="h-5 w-5 rounded-full border border-dashed border-border-strong" /> },
+        ...members
+          .filter((m) => m.userId !== me?.id)
+          .map((m) => ({ value: m.userId, label: personName(m), hint: m.email, leading: <Avatar name={personName(m)} src={m.avatarUrl} size={20} /> })),
+      ],
+    },
+    { key: 'type', label: 'Type', icon: icon(BuildingStorefrontIcon), options: TYPES.map((t) => ({ value: t.value, label: t.label })) },
+    {
+      key: 'tier',
+      label: 'Tier',
+      icon: icon(StarIcon),
+      options: [
+        { value: 'A', label: 'Tier A' },
+        { value: 'B', label: 'Tier B' },
+        { value: 'C', label: 'Tier C' },
+        { value: 'none', label: 'No tier' },
+      ],
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      icon: icon(FlagIcon),
+      options: (['high', 'medium', 'low'] as const).map((p) => ({ value: p, label: p[0]!.toUpperCase() + p.slice(1), leading: <PriorityMark priority={p} /> })),
+    },
+    { key: 'city', label: 'City', icon: icon(MapPinIcon), options: cities.map((c) => ({ value: c, label: c })) },
+  ];
+
+  const values = Object.fromEntries(fields.map((f) => [f.key, list((filters as Record<string, string | undefined>)[f.key])]));
 
   return (
     <div className="mb-5">
@@ -71,10 +140,7 @@ export default function CrmToolbar({
                 to={`${to}${search}`}
                 role="tab"
                 aria-selected={view === key}
-                className={cn(
-                  'flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors',
-                  view === key ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base'
-                )}
+                className={cn('flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors', view === key ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base')}
               >
                 <Icon className="h-4 w-4" />
                 {label}
@@ -88,8 +154,8 @@ export default function CrmToolbar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-[280px]">
+      <FilterBar fields={fields} values={values} onChange={(key, v) => setFilter({ [key]: v.join(',') || undefined } as Partial<Record<Key, string>>)}>
+        <div className="relative w-full max-w-[260px]">
           <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
           <input
             value={filters.q ?? ''}
@@ -98,46 +164,19 @@ export default function CrmToolbar({
             className="h-9 w-full rounded-lg border border-border bg-bg-surface pl-8 pr-2.5 text-sm text-base outline-none placeholder:text-subtle focus:border-primary"
           />
         </div>
-        <select aria-label="Assignee" value={filters.assignee ?? ''} onChange={(e) => setFilter({ assignee: e.target.value || undefined })} className={select}>
-          <option value="">Everyone's</option>
-          <option value="me">Mine</option>
-          <option value="none">Unassigned</option>
-          {members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {personName(m)}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Type" value={filters.type ?? ''} onChange={(e) => setFilter({ type: e.target.value || undefined })} className={select}>
-          <option value="">All types</option>
-          {TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Tier" value={filters.tier ?? ''} onChange={(e) => setFilter({ tier: e.target.value || undefined })} className={select}>
-          <option value="">Any tier</option>
-          <option value="A">Tier A</option>
-          <option value="B">Tier B</option>
-          <option value="C">Tier C</option>
-        </select>
-        <select aria-label="Priority" value={filters.priority ?? ''} onChange={(e) => setFilter({ priority: e.target.value || undefined })} className={select}>
-          <option value="">Any priority</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-        {active ? (
-          <button
-            type="button"
-            onClick={() => setFilter({ q: undefined, stageId: undefined, assignee: undefined, type: undefined, tier: undefined, priority: undefined })}
-            className="h-9 rounded-lg px-2.5 text-sm font-medium text-primary hover:bg-primary/10"
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
+        <button
+          type="button"
+          onClick={() => setFilter({ assignee: mine ? undefined : 'me' })}
+          aria-pressed={mine}
+          className={cn(
+            'flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors',
+            mine ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border bg-bg-surface text-muted hover:text-base'
+          )}
+        >
+          <UserIcon className="h-4 w-4" />
+          Mine
+        </button>
+      </FilterBar>
     </div>
   );
 }
