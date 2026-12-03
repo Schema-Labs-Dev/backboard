@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
+import { Logo } from '~/common/components/Logo';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -59,12 +60,7 @@ export default function ResetPasswordPage() {
       <main className="min-h-screen bg-bg-base flex items-center justify-center px-4">
         <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8 text-center">
           <div className="flex items-center justify-center gap-2 mb-8">
-            <img
-              src="/apple-touch-icon.png"
-              alt={translations.appName}
-              className="h-7 w-7 rounded-sm object-contain"
-            />
-            <span className="text-xl font-bold text-base">{translations.appName}</span>
+            <Logo />
           </div>
           <p className="text-danger mb-4">{translations.resetPassword.invalidToken}</p>
           <Link
@@ -83,12 +79,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8">
         {/* Logo */}
         <div className="flex items-center gap-2 mb-8">
-          <img
-            src="/apple-touch-icon.png"
-            alt={translations.appName}
-            className="h-7 w-7 rounded-sm object-contain"
-          />
-          <span className="text-xl font-bold text-base">{translations.appName}</span>
+          <Logo />
         </div>
 
         <h1 className="text-2xl font-bold text-base mb-6">{translations.resetPassword.title}</h1>

@@ -1,11 +1,11 @@
 {
-  "ProfilePage.title": "Profile Settings",
+  "ProfilePage.title": "Your profile",
   "ProfilePage.avatar": "Avatar",
   "ProfilePage.changePhoto": "Change photo",
   "ProfilePage.removePhoto": "Remove photo",
   "ProfilePage.displayName": "Display Name",
   "ProfilePage.nickname": "Nickname",
-  "ProfilePage.nicknamePlaceholder": "@your_nickname",
+  "ProfilePage.nicknamePlaceholder": "your_handle",
   "ProfilePage.nicknameHint": "Used for @mentions in cards and comments",
   "ProfilePage.saveChanges": "Save Changes",
   "ProfilePage.saved": "Profile updated.",

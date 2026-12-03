@@ -91,7 +91,7 @@ export default function ChangeEmailForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h2 className="text-lg font-semibold text-base">{translations.changeEmail.title}</h2>
+      <h2 className="sr-only">{translations.changeEmail.title}</h2>
 
       <Input
         id="newEmail"

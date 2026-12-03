@@ -5,10 +5,11 @@
 
 export const buttonVariants = {
   // ── Solid variants ──────────────────────────────────────
+  // evoke.black's call to action: a blue gradient with a soft inner highlight.
   primary:
-    'bg-primary text-inverse hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
+    'bg-gradient-to-b from-[#378EFF] to-[#0062E1] text-white shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_2px_2px_rgba(255,255,255,0.15)] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed', // [theme-exception] brand gradient
   secondary:
-    'bg-bg-overlay text-base border border-border hover:bg-bg-sunken focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
+    'bg-bg-surface text-base border border-border hover:bg-bg-overlay focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
   ghost:
     'bg-transparent text-muted hover:bg-bg-overlay hover:text-base focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
   danger:
@@ -19,10 +20,10 @@ export const buttonVariants = {
   link: 'bg-transparent text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
 
   // ── Sizes ────────────────────────────────────────────────
-  lg: 'px-6 py-3 text-base font-semibold rounded-lg',
-  md: 'px-4 py-2 text-sm font-medium rounded-md',
-  sm: 'px-3 py-1.5 text-xs font-medium rounded',
-  icon: 'p-2 rounded-md',
+  lg: 'h-11 px-5 text-sm font-semibold rounded-xl',
+  md: 'h-9 px-3.5 text-sm font-medium rounded-[12px]',
+  sm: 'h-8 px-3 text-xs font-medium rounded-lg',
+  icon: 'p-2 rounded-lg',
 } as const;
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'link';

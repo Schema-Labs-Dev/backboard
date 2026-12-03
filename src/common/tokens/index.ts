@@ -5,10 +5,10 @@
 
 /** Standard text input / textarea / select element classes */
 export const inputClasses =
-  'w-full bg-bg-overlay text-base placeholder:text-subtle border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent';
+  'w-full bg-bg-surface text-base placeholder:text-subtle border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
 
 /** Popover / dropdown panel container */
-export const overlayPanelClasses = 'bg-bg-surface border border-border rounded-xl shadow-xl';
+export const overlayPanelClasses = 'bg-bg-surface border border-border rounded-xl shadow-[0_12px_32px_rgba(23,21,59,0.12)]';
 
 /** Inline status badge — neutral */
 export const neutralBadgeClasses =

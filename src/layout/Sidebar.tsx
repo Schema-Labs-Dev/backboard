@@ -7,7 +7,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PlusIcon,
-  MagnifyingGlassIcon,
   RectangleStackIcon,
   UsersIcon,
   BuildingOfficeIcon,
@@ -36,6 +35,7 @@ import IconButton from '~/common/components/IconButton';
 import translations from '~/extensions/Workspace/translations/en.json';
 import layoutTranslations from '~/common/translations/en.json';
 import { useSidebarState } from '~/layout/hooks/useSidebarState';
+import { Logo, LogoMark } from '~/common/components/Logo';
 
 // Tooltip that only renders when the sidebar is collapsed.
 // Uses group-hover on the parent to keep the tooltip purely CSS-driven.
@@ -47,6 +47,18 @@ function CollapseTooltip({ label }: { label: string }) {
     >
       {label}
     </span>
+  );
+}
+
+/** A small uppercase heading over a group of links, as in the Evoke admin. */
+function SectionHeading({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  if (collapsed) return <li role="separator" className="my-2 border-t border-border" />;
+  return (
+    <li>
+      <p className="px-2.5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle first:pt-1">
+        {children}
+      </p>
+    </li>
   );
 }
 
@@ -81,19 +93,19 @@ function NavItem({
           onClick={onNavigate}
           className={({ isActive }) =>
             collapsed
-              ? `flex items-center justify-center rounded-lg p-2.5 transition-colors ${
+              ? `flex items-center justify-center rounded-lg border p-2.5 transition-colors ${
                   isActive
-                    ? 'bg-bg-sunken text-base'
-                    : 'text-muted hover:bg-bg-overlay hover:text-base'
+                    ? 'border-border bg-bg-surface text-primary shadow-[0_1px_2px_rgba(23,21,59,0.06)]'
+                    : 'border-transparent text-subtle hover:bg-bg-overlay hover:text-base'
                 }`
-              : `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+              : `group/nav flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-sm transition-colors ${
                   isActive
-                    ? 'bg-bg-sunken text-base font-medium'
-                    : 'text-muted hover:bg-bg-overlay hover:text-base'
+                    ? 'border-border bg-bg-surface font-semibold text-base shadow-[0_1px_2px_rgba(23,21,59,0.06)] [&_.nav-icon]:text-primary'
+                    : 'border-transparent font-medium text-muted hover:bg-bg-overlay hover:text-base'
                 }`
           }
         >
-          <span className="shrink-0">{icon}</span>
+          <span className="nav-icon shrink-0 text-subtle">{icon}</span>
           {!collapsed && <span>{label}</span>}
           {!collapsed && badge}
         </NavLink>
@@ -216,35 +228,33 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
     <>
       {/* Sidebar panel — transitions width between w-64 (expanded) and w-16 (collapsed) */}
       <nav
-        className={`flex h-full flex-col border-r border-border bg-bg-base overflow-hidden transition-[width] duration-300 ease-in-out ${
-          collapsed ? 'w-16' : 'w-64'
+        className={`flex h-full flex-col border-r border-border bg-bg-surface overflow-hidden transition-[width] duration-300 ease-in-out ${
+          collapsed ? 'w-16' : 'w-[248px]'
         }`}
         aria-label={layoutTranslations['Layout.sidebarAriaLabel']}
         data-testid="sidebar"
         data-collapsed={collapsed}
       >
         {/* Logo row + toggle button */}
-        <div className="flex h-14 shrink-0 items-center border-b border-border">
+        <div className="flex h-16 shrink-0 items-center border-b border-border">
           {collapsed ? (
-            <div className="flex flex-1 items-center justify-center">
-              <img
-                src="/apple-touch-icon.png"
-                alt={layoutTranslations['App.name']}
-                className="h-6 w-6 rounded-sm object-contain"
-              />
-            </div>
+            // Collapsed, the mark is the way back out: no separate arrow to squeeze in.
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={layoutTranslations['Sidebar.expandAriaLabel']}
+              data-testid="sidebar-toggle"
+              className="flex flex-1 items-center justify-center"
+            >
+              <LogoMark className="h-8 w-8" />
+            </button>
           ) : (
-            <div className="flex flex-1 items-center gap-2 px-4 overflow-hidden">
-              <img
-                src="/apple-touch-icon.png"
-                alt={layoutTranslations['App.name']}
-                className="h-6 w-6 shrink-0 rounded-sm object-contain"
-              />
-              <span className="text-base font-bold truncate">{layoutTranslations['App.name']}</span>
+            <div className="flex flex-1 items-center px-4 overflow-hidden">
+              <Logo className="h-[20px]" />
             </div>
           )}
           {/* Toggle collapse/expand button — desktop only */}
-          {!isMobile && (
+          {!isMobile && !collapsed && (
             <IconButton
               onClick={toggle}
               icon={
@@ -280,8 +290,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 className="flex w-full justify-center rounded-lg p-2 font-normal"
               >
                 <span
-                  className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-100 dark:bg-indigo-900/40 text-xs font-bold text-indigo-700 dark:text-indigo-300"
-                  // [theme-exception] indigo workspace avatar is intentional brand colour
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary"
                   aria-hidden="true"
                 >
                   {(activeWorkspace?.name ?? '?').charAt(0).toUpperCase()}
@@ -306,9 +315,12 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 aria-expanded={switcherOpen}
                 aria-haspopup="listbox"
                 aria-label={translations['WorkspaceSwitcher.label']}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm font-medium"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-bg-surface px-2 py-1.5 text-sm font-semibold hover:bg-bg-overlay"
               >
-                <span className="truncate">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-[11px] font-bold text-primary" aria-hidden="true">
+                  {(activeWorkspace?.name ?? '?').charAt(0).toUpperCase()}
+                </span>
+                <span className="flex-1 truncate text-left">
                   {status === 'loading'
                     ? translations['WorkspaceSwitcher.loading']
                     : (activeWorkspace?.name ?? translations['WorkspaceSwitcher.noWorkspaces'])}
@@ -347,9 +359,23 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                       variant="ghost"
                       onClick={() => {
                         setSwitcherOpen(false);
+                        navigate('/workspaces');
+                        onClose?.();
+                      }}
+                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm font-normal justify-start"
+                    >
+                      <BuildingOfficeIcon className="h-4 w-4" aria-hidden="true" />
+                      {translations['Sidebar.allWorkspaces']}
+                    </Button>
+                  </li>
+                  <li>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setSwitcherOpen(false);
                         setShowCreateModal(true);
                       }}
-                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm text-indigo-400 hover:text-indigo-400 font-normal justify-start"
+                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm text-primary hover:text-primary font-medium justify-start"
                     >
                       <PlusIcon className="h-4 w-4" aria-hidden="true" />
                       {translations['Sidebar.newWorkspace']}
@@ -362,35 +388,14 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
         </div>
 
         {/* Nav links */}
-        <div className={`flex-1 overflow-y-auto py-2 ${collapsed ? 'px-1.5' : 'px-3'}`}>
-          {/* Search — triggers Cmd+K listener in AppShell */}
-          <div className="mb-1">
-            <NavButton
-              onClick={() =>
-                document.dispatchEvent(
-                  new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })
-                )
-              }
-              icon={<MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />}
-              label={layoutTranslations['Sidebar.searchLabel']}
-              collapsed={collapsed}
-              aria-label={layoutTranslations['Sidebar.searchAriaLabel']}
-              onNavigate={onClose}
-              badge={
-                !collapsed ? (
-                  <kbd className="ml-auto rounded bg-bg-sunken px-1.5 py-0.5 text-xs text-muted">
-                    ⌘K
-                  </kbd>
-                ) : undefined
-              }
-            />
-          </div>
+        <div className={`flex-1 overflow-y-auto overflow-x-hidden py-2 ${collapsed ? 'px-2' : 'px-3'}`}>
 
           {activeWorkspace ? (
             <ul className="space-y-0.5">
+              <SectionHeading collapsed={collapsed}>Workspace</SectionHeading>
               <NavItem
                 to={`/workspaces/${activeWorkspace.id}/boards`}
-                icon={<RectangleStackIcon className="h-5 w-5" />}
+                icon={<RectangleStackIcon className="h-[18px] w-[18px]" />}
                 label={translations['Sidebar.boards']}
                 collapsed={collapsed}
                 badge={isGuest ? guestBadge : undefined}
@@ -400,7 +405,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
               {!isGuest && (
                 <NavItem
                   to={`/workspace/${activeWorkspace.id}`}
-                  icon={<UsersIcon className="h-5 w-5" />}
+                  icon={<UsersIcon className="h-[18px] w-[18px]" />}
                   label={translations['Sidebar.members']}
                   collapsed={collapsed}
                   end
@@ -410,76 +415,69 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
               {subscriptionsEnabled && (
                 <NavItem
                   to={`/workspace/${activeWorkspace.id}/billing`}
-                  icon={<DocumentTextIcon className="h-5 w-5" />}
+                  icon={<DocumentTextIcon className="h-[18px] w-[18px]" />}
                   label={translations['Sidebar.billing']}
                   collapsed={collapsed}
                   onNavigate={onClose}
                 />
               )}
-              <NavItem
-                to="/workspaces"
-                icon={<BuildingOfficeIcon className="h-5 w-5" />}
-                label={translations['Sidebar.allWorkspaces']}
-                collapsed={collapsed}
-                end
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/plugins"
-                icon={<PuzzlePieceIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.pluginDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/mcp"
-                icon={<CommandLineIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.mcpDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/cli"
-                icon={<CommandLineIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.cliDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/api-docs"
-                icon={<DocumentTextIcon className="h-5 w-5" />}
-                label="API Docs"
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
+              {/* Developer docs: for whoever runs Backboard, not the whole team. */}
+              {isPlatformAdminUser && (
+                <>
+                  <SectionHeading collapsed={collapsed}>Developers</SectionHeading>
+                  <NavItem
+                    to="/developer/api-docs"
+                    icon={<DocumentTextIcon className="h-[18px] w-[18px]" />}
+                    label="API"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to="/developer/mcp"
+                    icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
+                    label="MCP"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to="/developer/cli"
+                    icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
+                    label="CLI"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to="/developer/plugins"
+                    icon={<PuzzlePieceIcon className="h-[18px] w-[18px]" />}
+                    label="Plugins SDK"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                </>
+              )}
+              {(isAdminUser || isPlatformAdminUser) && (
+                <SectionHeading collapsed={collapsed}>
+                  {layoutTranslations['Sidebar.administrationSection']}
+                </SectionHeading>
+              )}
               {isAdminUser && (
                 <NavButton
                   onClick={() => dispatch(openInviteModal())}
-                  icon={<UserPlusIcon className="h-5 w-5" />}
+                  icon={<UserPlusIcon className="h-[18px] w-[18px]" />}
                   label={layoutTranslations['Sidebar.inviteExternalUser']}
                   collapsed={collapsed}
                   aria-label={layoutTranslations['Sidebar.inviteExternalUser']}
                   onNavigate={onClose}
                 />
               )}
-              {/* Administration section — visible to platform admins only */}
               {isPlatformAdminUser && (
-                <>
-                  {!collapsed && (
-                    <li>
-                      <p className="mt-3 mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-                        {layoutTranslations['Sidebar.administrationSection']}
-                      </p>
-                    </li>
-                  )}
-                  <NavItem
-                    to="/plugins"
-                    icon={<PuzzlePieceIcon className="h-5 w-5" />}
-                    label={layoutTranslations['Sidebar.pluginsLabel']}
-                    collapsed={collapsed}
-                    onNavigate={onClose}
-                  />
-                </>
+                <NavItem
+                  to="/plugins"
+                  icon={<PuzzlePieceIcon className="h-[18px] w-[18px]" />}
+                  label={layoutTranslations['Sidebar.pluginsLabel']}
+                  collapsed={collapsed}
+                  onNavigate={onClose}
+                />
               )}
             </ul>
           ) : (
@@ -522,8 +520,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                     />
                   ) : (
                     <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-inverse"
-                      // [theme-exception] indigo avatar ring is intentional brand colour
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
                       aria-hidden="true"
                     >
                       {userInitial}
@@ -552,8 +549,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   />
                 ) : (
                   <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-inverse"
-                    // [theme-exception] indigo avatar ring
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
                     aria-hidden="true"
                   >
                     {userInitial}

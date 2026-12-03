@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Logo } from '~/common/components/Logo';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -48,12 +49,7 @@ export default function VerifyEmailPage() {
     <main className="min-h-screen bg-bg-base flex items-center justify-center px-4">
       <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8 text-center">
         <div className="flex items-center justify-center gap-2 mb-8">
-          <img
-            src="/apple-touch-icon.png"
-            alt={translations.appName}
-            className="h-7 w-7 rounded-sm object-contain"
-          />
-          <span className="text-xl font-bold text-base">{translations.appName}</span>
+          <Logo />
         </div>
 
         <h1 className="text-2xl font-bold text-base mb-4">{translations.verifyEmail.title}</h1>

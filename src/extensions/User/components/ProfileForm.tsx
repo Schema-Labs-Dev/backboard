@@ -59,7 +59,7 @@ export default function ProfileForm({ user }: ProfileFormProps) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       {/* Display name */}
       <div className="flex flex-col gap-1">
-        <label htmlFor="display-name" className="text-sm font-medium text-subtle">
+        <label htmlFor="display-name" className="text-[13px] font-medium text-muted">
           {translations['ProfilePage.displayName']}
         </label>
         <input
@@ -71,7 +71,7 @@ export default function ProfileForm({ user }: ProfileFormProps) {
           }}
           maxLength={100}
           required
-          className="rounded-lg border border-border bg-bg-overlay px-3 py-2 text-sm text-base outline-none placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary"
+          className="h-10 rounded-lg border border-border bg-bg-surface px-3 text-sm text-base outline-none placeholder:text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
 

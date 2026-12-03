@@ -16,6 +16,8 @@ import { selectIsGuestInActiveWorkspace } from '../../slices/workspaceSlice';
 import MemberList from '../../components/MemberList';
 import InviteMemberModal from '../../components/InviteMemberModal';
 import Button from '~/common/components/Button';
+import { Page, PageHeader, Panel } from '~/common/components/ui';
+import { selectSubscriptionsEnabled } from '~/slices/featureFlagsSlice';
 
 const WorkspacePage = () => {
   const dispatch = useAppDispatch();
@@ -30,6 +32,7 @@ const WorkspacePage = () => {
   // [why] Derive guest status from callerRole on the active workspace so no extra
   // API call is required — GUESTs are blocked from the members endpoint server-side.
   const isGuest = useAppSelector(selectIsGuestInActiveWorkspace);
+  const subscriptionsEnabled = useAppSelector(selectSubscriptionsEnabled);
 
   const [showInviteModal, setShowInviteModal] = useState(false);
 
@@ -98,59 +101,60 @@ const WorkspacePage = () => {
   }
 
   return (
-    <div className="p-6 max-w-3xl">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-base">{workspace.name}</h1>
-          <p className="text-sm text-muted mt-1">Workspace Settings</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {currentMember && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                navigate(`/workspace/${workspace.id}/billing`);
-              }}
-            >
-              Billing
-            </Button>
-          )}
-          {currentMember?.role === 'OWNER' && (
-            <Button
-              variant="link"
-              onClick={handleDeleteWorkspace}
-              className="text-sm text-danger underline-offset-4"
-            >
-              Delete workspace
-            </Button>
-          )}
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        title="Members"
+        description={`${members.length} ${members.length === 1 ? 'person' : 'people'} in ${workspace.name}`}
+        actions={
+          <>
+            {currentMember && subscriptionsEnabled && (
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  navigate(`/workspace/${workspace.id}/billing`);
+                }}
+              >
+                Billing
+              </Button>
+            )}
+            {canInvite && (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setShowInviteModal(true);
+                }}
+              >
+                Invite people
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {/* Members section */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-base">Members</h2>
-          {canInvite && (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setShowInviteModal(true);
-              }}
-              className="px-4 py-2 text-sm" // [theme-exception] text-white on primary button
-            >
-              + Invite Member
-            </Button>
-          )}
-        </div>
+      <Panel>
         <MemberList
           workspaceId={workspace.id}
           members={members}
           currentUserId={authUser?.id ?? ''}
           canManageMembers={canManageMembers}
         />
-      </section>
+      </Panel>
+
+      {currentMember?.role === 'OWNER' && (
+        <Panel className="mt-8 border-danger/30">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold text-base">Delete this workspace</h2>
+              <p className="mt-0.5 text-xs text-subtle">Removes {workspace.name}, its boards and everything on them. This can't be undone.</p>
+            </div>
+            <Button variant="secondary" size="md" onClick={handleDeleteWorkspace} className="!border-danger/40 !text-danger hover:!bg-danger/10">
+              Delete workspace
+            </Button>
+          </div>
+        </Panel>
+      )}
 
       {showInviteModal && (
         <InviteMemberModal
@@ -161,7 +165,7 @@ const WorkspacePage = () => {
           }}
         />
       )}
-    </div>
+    </Page>
   );
 };
 

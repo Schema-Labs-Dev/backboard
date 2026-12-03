@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Logo } from '~/common/components/Logo';
 import Button from '~/common/components/Button';
 import { Link } from 'react-router-dom';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
@@ -38,12 +39,7 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8">
         {/* Logo */}
         <div className="flex items-center gap-2 mb-8">
-          <img
-            src="/apple-touch-icon.png"
-            alt={translations.appName}
-            className="h-7 w-7 rounded-sm object-contain"
-          />
-          <span className="text-xl font-bold text-base">{translations.appName}</span>
+          <Logo />
         </div>
 
         <h1 className="text-2xl font-bold text-base mb-1">{translations.forgotPassword.title}</h1>
