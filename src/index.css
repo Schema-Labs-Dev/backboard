@@ -70,29 +70,30 @@ body {
 }
 
 .dark {
-  --color-primary:       #6f86ff;
-  --color-primary-hover: #8a9bff;
-  --color-secondary:     #a5a3bc;
-  --color-accent:        #8a9bff;
+  /* Smoke: neutral dark greys (no navy), after Linear/Vercel dark. */
+  --color-primary:       #5b7cff;
+  --color-primary-hover: #7a95ff;
+  --color-secondary:     #a1a1aa;
+  --color-accent:        #7a95ff;
 
-  --bg-base:     #0d0c1f;
-  --bg-surface:  #17153b;   /* Evoke ink as the panel colour */
-  --bg-overlay:  #221f4d;
-  --bg-sunken:   #110f2b;
+  --bg-base:     #161618;   /* canvas */
+  --bg-surface:  #1e1e21;   /* panels, sidebar, cards */
+  --bg-overlay:  #27272b;   /* hover, chips */
+  --bg-sunken:   #121214;
 
-  --text-base:    #f4f4f8;
-  --text-muted:   #c5c3da;
-  --text-subtle:  #8f8cab;
-  --text-inverse: #17153b;
-  --text-link:    #8a9bff;
+  --text-base:    #ededef;
+  --text-muted:   #b4b4bb;
+  --text-subtle:  #85858d;
+  --text-inverse: #161618;
+  --text-link:    #7a95ff;
 
-  --border:       #2a2758;
-  --border-strong:#3a3670;
+  --border:       #2c2c31;
+  --border-strong:#3a3a40;
 
   --color-danger:   #ff6b70;
   --color-success:  #3fd47a;
   --color-warning:  #fbbf24;
-  --color-info:     #8a9bff;
+  --color-info:     #7a95ff;
 }
 
 html, body {

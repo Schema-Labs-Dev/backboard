@@ -132,6 +132,7 @@ const SubscriptionCheckoutPage = lazyPage(() =>
 );
 // Backboard: Home and the CRM.
 const HomePage = lazyPage(() => import('~/extensions/Crm/containers/HomePage'));
+const WorkspaceSettingsPage = lazyPage(() => import('~/extensions/Workspace/containers/WorkspaceSettingsPage'));
 const CrmPipelinePage = lazyPage(() => import('~/extensions/Crm/containers/CrmPipelinePage'));
 const CrmTablePage = lazyPage(() => import('~/extensions/Crm/containers/CrmTablePage'));
 const CrmOrganisationPage = lazyPage(() => import('~/extensions/Crm/containers/CrmOrganisationPage'));
@@ -183,6 +184,7 @@ export default function AppRouter() {
                 <Route path="/workspace/:workspaceId" element={<WorkspacePage />} />
                 {/* Home and the CRM: members only, never board guests. */}
                 <Route path="/workspaces/:workspaceId/home" element={<HomePage />} />
+                <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettingsPage />} />
                 <Route path="/workspaces/:workspaceId/crm" element={<CrmPipelinePage />} />
                 <Route path="/workspaces/:workspaceId/crm/table" element={<CrmTablePage />} />
                 <Route path="/workspaces/:workspaceId/crm/o/:orgId" element={<CrmOrganisationPage />} />

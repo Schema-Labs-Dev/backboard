@@ -1,7 +1,7 @@
 // Sidebar — layout-level collapsible sidebar for all private pages.
 // Expanded: w-64 with icons + labels. Collapsed: w-16 icon-only rail with tooltips.
-import { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -18,6 +18,7 @@ import {
   UserPlusIcon,
   CommandLineIcon,
   DocumentTextIcon,
+  Cog6ToothIcon,
 } from '@heroicons/react/24/outline';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -30,6 +31,11 @@ import {
 import { selectIsGuestInActiveWorkspace } from '~/extensions/Workspace/slices/workspaceSlice';
 import { selectAuthUser, logoutThunk } from '~/extensions/Auth/duck/authDuck';
 import { isPlatformAdmin } from '~/extensions/Auth/utils/isPlatformAdmin';
+import { typeInfo, useWorkspaceModules } from '~/extensions/Workspace/workspaceTypes';
+import { WorkspaceTypeIcon } from '~/extensions/Workspace/components/WorkspaceTypeBadge';
+import { boardShortId, boardTone, boardWorkspaceId } from '~/extensions/Board/api';
+import { boardsSelector, fetchBoardsThunk } from '~/extensions/Board/containers/BoardListPage/BoardListPage.duck';
+import { StarIcon } from '@heroicons/react/24/solid';
 import { selectProfile } from '~/extensions/User/containers/ProfilePage/ProfilePage.duck';
 import { selectAdminEmailDomains, selectSubscriptionsEnabled } from '~/slices/featureFlagsSlice';
 import { openInviteModal } from '~/extensions/AdminInvite/adminInvite.slice';
@@ -99,13 +105,13 @@ function NavItem({
             collapsed
               ? `flex items-center justify-center rounded-lg border p-2.5 transition-colors ${
                   isActive
-                    ? 'border-border bg-bg-surface text-primary shadow-[0_1px_2px_rgba(23,21,59,0.06)]'
+                    ? 'border-transparent bg-bg-overlay text-primary'
                     : 'border-transparent text-subtle hover:bg-bg-overlay hover:text-base'
                 }`
               : `group/nav flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-sm transition-colors ${
                   isActive
-                    ? 'border-border bg-bg-surface font-semibold text-base shadow-[0_1px_2px_rgba(23,21,59,0.06)] [&_.nav-icon]:text-primary'
-                    : 'border-transparent font-medium text-muted hover:bg-bg-overlay hover:text-base'
+                    ? 'border-transparent bg-bg-overlay font-semibold text-base [&_.nav-icon]:text-primary'
+                    : 'border-transparent font-medium text-muted hover:bg-bg-overlay/70 hover:text-base'
                 }`
           }
         >
@@ -200,6 +206,22 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
   // [why] Platform admin check for the global Plugin Registry — separate from workspace admin.
   const isPlatformAdminUser = isPlatformAdmin(user?.email);
 
+  const modules = useWorkspaceModules();
+  const location = useLocation();
+  const allBoards = useAppSelector(boardsSelector);
+  // Load the active workspace's boards for the nav (cached in the store, shared with the boards page).
+  useEffect(() => {
+    if (activeWorkspace?.id && !isGuest) void dispatch(fetchBoardsThunk({ workspaceId: activeWorkspace.id }));
+  }, [activeWorkspace?.id, isGuest, dispatch]);
+  const sidebarBoards = useMemo(
+    () =>
+      allBoards
+        .filter((b) => boardWorkspaceId(b) === activeWorkspace?.id && b.state !== 'ARCHIVED')
+        .sort((a, b) => Number(!!b.isStarred) - Number(!!a.isStarred) || a.title.localeCompare(b.title))
+        .slice(0, 8),
+    [allBoards, activeWorkspace?.id]
+  );
+  const canManageWorkspace = activeWorkspace?.callerRole === 'OWNER' || activeWorkspace?.callerRole === 'ADMIN';
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -293,12 +315,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 aria-expanded={switcherOpen}
                 className="flex w-full justify-center rounded-lg p-2 font-normal"
               >
-                <span
-                  className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary"
-                  aria-hidden="true"
-                >
-                  {(activeWorkspace?.name ?? '?').charAt(0).toUpperCase()}
-                </span>
+                <WorkspaceTypeIcon type={activeWorkspace?.type} size={30} />
               </Button>
               <CollapseTooltip
                 label={
@@ -321,10 +338,8 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 aria-label={translations['WorkspaceSwitcher.label']}
                 className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-bg-surface px-2 py-1.5 text-sm font-semibold hover:bg-bg-overlay"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-[11px] font-bold text-primary" aria-hidden="true">
-                  {(activeWorkspace?.name ?? '?').charAt(0).toUpperCase()}
-                </span>
-                <span className="flex-1 truncate text-left">
+                <WorkspaceTypeIcon type={activeWorkspace?.type} size={30} />
+                <span className="min-w-0 flex-1 truncate text-left leading-tight">
                   {status === 'loading'
                     ? translations['WorkspaceSwitcher.loading']
                     : (activeWorkspace?.name ?? translations['WorkspaceSwitcher.noWorkspaces'])}
@@ -335,6 +350,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                       guest
                     </span>
                   )}
+                  <span className="block truncate text-[11px] font-medium text-subtle">{typeInfo(activeWorkspace?.type).label}</span>
                 </span>
                 <ChevronDownIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
               </Button>
@@ -353,7 +369,11 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                         }}
                         className="w-full rounded-none px-3 py-1.5 text-left text-sm font-normal justify-start"
                       >
-                        {ws.name}
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <WorkspaceTypeIcon type={ws.type} size={22} className="!rounded-md" />
+                          <span className="truncate">{ws.name}</span>
+                          <span className="ml-auto shrink-0 text-[11px] text-subtle">{typeInfo(ws.type).label}</span>
+                        </span>
                       </Button>
                     </li>
                   ))}
@@ -405,28 +425,41 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   onNavigate={onClose}
                 />
               )}
-              <SectionHeading collapsed={collapsed}>Work</SectionHeading>
               <NavItem
                 to={`/workspaces/${activeWorkspace.id}/boards`}
                 icon={<RectangleStackIcon className="h-[18px] w-[18px]" />}
-                label={translations['Sidebar.boards']}
+                label="Boards"
                 collapsed={collapsed}
                 badge={isGuest ? guestBadge : undefined}
                 onNavigate={onClose}
               />
-              {/* [why] GUEST users are not allowed to view workspace members (server enforces 403). */}
-              {!isGuest && (
-                <NavItem
-                  to={`/workspace/${activeWorkspace.id}`}
-                  icon={<UsersIcon className="h-[18px] w-[18px]" />}
-                  label={translations['Sidebar.members']}
-                  collapsed={collapsed}
-                  end
-                  onNavigate={onClose}
-                />
+              {/* This workspace's boards, starred first: the nav changes with the workspace. */}
+              {!collapsed && sidebarBoards.length > 0 && (
+                <li>
+                  <ul className="ml-[19px] space-y-px border-l border-border py-0.5 pl-2">
+                    {sidebarBoards.map((b) => {
+                      const active = location.pathname.startsWith(`/b/${boardShortId(b)}`);
+                      return (
+                        <li key={b.id}>
+                          <NavLink
+                            to={`/b/${boardShortId(b)}`}
+                            onClick={onClose}
+                            className={`flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors ${
+                              active ? 'bg-bg-overlay font-semibold text-base' : 'text-muted hover:bg-bg-overlay/70 hover:text-base'
+                            }`}
+                          >
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: boardTone(b.title) }} aria-hidden="true" />
+                            <span className="truncate">{b.title}</span>
+                            {b.isStarred ? <StarIcon className="ml-auto h-3 w-3 shrink-0 text-warning" aria-label="Starred" /> : null}
+                          </NavLink>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
               )}
-              {/* The CRM: the organisations we work with, and what's next with each. */}
-              {!isGuest && (
+              {/* The CRM, only in workspaces that have it switched on. */}
+              {!isGuest && modules.crm && (
                 <>
                   <SectionHeading collapsed={collapsed}>CRM</SectionHeading>
                   <NavItem
@@ -462,64 +495,6 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   onNavigate={onClose}
                 />
               )}
-              {/* Developer docs: for whoever runs Backboard, not the whole team. */}
-              {isPlatformAdminUser && (
-                <>
-                  <SectionHeading collapsed={collapsed}>Developers</SectionHeading>
-                  <NavItem
-                    to="/developer/api-docs"
-                    icon={<DocumentTextIcon className="h-[18px] w-[18px]" />}
-                    label="API"
-                    collapsed={collapsed}
-                    onNavigate={onClose}
-                  />
-                  <NavItem
-                    to="/developer/mcp"
-                    icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
-                    label="MCP"
-                    collapsed={collapsed}
-                    onNavigate={onClose}
-                  />
-                  <NavItem
-                    to="/developer/cli"
-                    icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
-                    label="CLI"
-                    collapsed={collapsed}
-                    onNavigate={onClose}
-                  />
-                  <NavItem
-                    to="/developer/plugins"
-                    icon={<PuzzlePieceIcon className="h-[18px] w-[18px]" />}
-                    label="Plugins SDK"
-                    collapsed={collapsed}
-                    onNavigate={onClose}
-                  />
-                </>
-              )}
-              {(isAdminUser || isPlatformAdminUser) && (
-                <SectionHeading collapsed={collapsed}>
-                  {layoutTranslations['Sidebar.administrationSection']}
-                </SectionHeading>
-              )}
-              {isAdminUser && (
-                <NavButton
-                  onClick={() => dispatch(openInviteModal())}
-                  icon={<UserPlusIcon className="h-[18px] w-[18px]" />}
-                  label={layoutTranslations['Sidebar.inviteExternalUser']}
-                  collapsed={collapsed}
-                  aria-label={layoutTranslations['Sidebar.inviteExternalUser']}
-                  onNavigate={onClose}
-                />
-              )}
-              {isPlatformAdminUser && (
-                <NavItem
-                  to="/plugins"
-                  icon={<PuzzlePieceIcon className="h-[18px] w-[18px]" />}
-                  label={layoutTranslations['Sidebar.pluginsLabel']}
-                  collapsed={collapsed}
-                  onNavigate={onClose}
-                />
-              )}
             </ul>
           ) : (
             !collapsed && (
@@ -535,6 +510,38 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
             )
           )}
         </div>
+
+        {/* The workspace's people and settings, out of the way of the work. */}
+        {activeWorkspace && !isGuest ? (
+          <ul className={`space-y-0.5 pb-2 ${collapsed ? 'px-2' : 'px-3'}`}>
+            <NavItem
+              to={`/workspace/${activeWorkspace.id}`}
+              icon={<UsersIcon className="h-[18px] w-[18px]" />}
+              label="Members"
+              collapsed={collapsed}
+              end
+              onNavigate={onClose}
+            />
+            {canManageWorkspace && (
+              <NavItem
+                to={`/workspaces/${activeWorkspace.id}/settings`}
+                icon={<Cog6ToothIcon className="h-[18px] w-[18px]" />}
+                label="Settings"
+                collapsed={collapsed}
+                onNavigate={onClose}
+              />
+            )}
+            {isPlatformAdminUser && (
+              <NavItem
+                to="/developer/api-docs"
+                icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
+                label="Developers"
+                collapsed={collapsed}
+                onNavigate={onClose}
+              />
+            )}
+          </ul>
+        ) : null}
 
         {/* User menu */}
         <div className={`border-t border-border py-2 ${collapsed ? 'px-1.5' : 'px-3'}`}>
@@ -646,6 +653,22 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                     {translations['Sidebar.webhooks']}
                   </NavLink>
                 </li>
+                {/* Inviting someone from outside: for whoever runs Backboard. */}
+                {isAdminUser && (
+                  <li role="none">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        dispatch(openInviteModal());
+                      }}
+                      className="block w-full px-3 py-1.5 text-left text-sm text-base hover:bg-bg-overlay transition-colors"
+                    >
+                      Invite someone
+                    </button>
+                  </li>
+                )}
                 <li role="separator" className="my-1 border-t border-border" />
                 <li role="none">
                   <Button

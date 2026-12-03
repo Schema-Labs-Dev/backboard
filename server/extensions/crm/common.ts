@@ -3,6 +3,7 @@
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { db } from '../../common/db';
+import { readModules } from '../workspace/common/types';
 import { authenticate, type AuthenticatedRequest } from '../auth/middlewares/authentication';
 import {
   requireWorkspaceMembership,
@@ -31,6 +32,10 @@ export async function guard(req: Request, workspaceId: string, minRole: MinRole)
   if (scoped.callerRole === 'GUEST') return apiError(403, 'crm-guest-forbidden', 'Guests do not have access to the CRM');
   const roleError = requireRole(scoped, minRole);
   if (roleError) return roleError;
+  const ws = await db('workspaces').where({ id: workspaceId }).first('type', 'modules');
+  if (ws && !readModules(ws.type, ws.modules).crm) {
+    return apiError(403, 'crm-module-off', 'The CRM is switched off for this workspace');
+  }
   return { userId: (req as AuthenticatedRequest).currentUser!.id, role: scoped.callerRole ?? 'VIEWER' };
 }
 

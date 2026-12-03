@@ -1,5 +1,6 @@
 // PATCH /api/v1/workspaces/:id — update workspace settings; min role: ADMIN.
 import { db } from '../../../common/db';
+import { isWorkspaceType, MODULES, readModules } from '../common/types';
 import { authenticate, type AuthenticatedRequest } from '../../auth/middlewares/authentication';
 import {
   requireWorkspaceMembership,
@@ -13,6 +14,8 @@ const MAX_PLUGIN_DOMAINS = 20;
 interface UpdateBody {
   name?: string;
   pluginDomains?: string[] | null;
+  type?: string;
+  modules?: Record<string, unknown>;
 }
 
 interface WorkspaceRow {
@@ -21,6 +24,8 @@ interface WorkspaceRow {
   owner_id: string;
   created_at: string;
   plugin_domains?: unknown;
+  type?: string;
+  modules?: unknown;
 }
 
 function formatWorkspaceResponse(row: WorkspaceRow) {
@@ -30,6 +35,8 @@ function formatWorkspaceResponse(row: WorkspaceRow) {
     ownerId: row.owner_id,
     createdAt: row.created_at,
     pluginDomains: row.plugin_domains,
+    type: row.type ?? 'company',
+    modules: readModules(row.type, row.modules),
   };
 }
 
@@ -108,6 +115,26 @@ export async function handleUpdateWorkspace(req: Request, workspaceId: string): 
     const result = validatePluginDomains(body.pluginDomains);
     if (result instanceof Response) return result;
     updates.plugin_domains = result; // null sentinel or JSON string
+  }
+
+  // Type and modules: changing the type doesn't reset modules unless asked;
+  // modules merge over what's stored.
+  if (body.type !== undefined) {
+    if (!isWorkspaceType(body.type)) {
+      return Response.json({ error: { code: 'bad-request', message: 'Unknown workspace type' } }, { status: 400 });
+    }
+    updates.type = body.type;
+  }
+  if (body.modules !== undefined) {
+    if (!body.modules || typeof body.modules !== 'object') {
+      return Response.json({ error: { code: 'bad-request', message: 'modules must be an object' } }, { status: 400 });
+    }
+    const current = await db('workspaces').where({ id: workspaceId }).first('type', 'modules');
+    const next = readModules((updates.type as string | undefined) ?? current?.type, current?.modules);
+    for (const m of MODULES) {
+      if (typeof body.modules[m] === 'boolean') next[m] = body.modules[m] as boolean;
+    }
+    updates.modules = JSON.stringify(next);
   }
 
   if (Object.keys(updates).length === 0) {

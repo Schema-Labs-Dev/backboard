@@ -1,6 +1,7 @@
 // POST /api/v1/workspaces — create a new workspace; caller becomes OWNER.
 import { randomUUID } from 'crypto';
 import { db } from '../../../common/db';
+import { DEFAULT_MODULES, isWorkspaceType, readModules } from '../common/types';
 import { env } from '../../../config/env';
 import { SUBSCRIPTION_TIERS } from '../../../config/subscription-tiers';
 import { authenticate, type AuthenticatedRequest } from '../../auth/middlewares/authentication';
@@ -66,7 +67,7 @@ export async function handleCreateWorkspace(req: Request): Promise<Response> {
 
   const { currentUser } = req as AuthenticatedUserRequest;
 
-  let body: { name?: string };
+  let body: { name?: string; type?: string };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -104,10 +105,14 @@ export async function handleCreateWorkspace(req: Request): Promise<Response> {
   const name = body.name.trim();
 
   await db.transaction(async (trx) => {
+    // The type seeds the workspace's modules (CRM for sales, sprints for engineering…).
+    const type = isWorkspaceType(body.type) ? body.type : 'company';
     await trx('workspaces').insert({
       id,
       name,
       owner_id: currentUser.id,
+      type,
+      modules: JSON.stringify(DEFAULT_MODULES[type]),
     });
 
     // Caller automatically becomes OWNER.
@@ -130,6 +135,8 @@ export async function handleCreateWorkspace(req: Request): Promise<Response> {
         name: workspace.name,
         ownerId: workspace.owner_id,
         createdAt: workspace.created_at,
+        type: (workspace as { type?: string }).type ?? 'company',
+        modules: readModules((workspace as { type?: string }).type, (workspace as { modules?: unknown }).modules),
       },
     },
     { status: 201 }
