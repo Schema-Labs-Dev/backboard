@@ -64,6 +64,7 @@ const names = tools.map((x) => x.name).sort();
 
 let aborted = '';
 let cleanup: number[] = [];
+const cleanupExtra: string[] = [];
 try {
 // ── Context ──────────────────────────────────────────────────────────────
 const workspaces = await t<any[]>('list_workspaces', {}, { check: (d) => (Array.isArray(d) && d.some((w) => w.id === WS) ? true : 'workspace not listed') });
@@ -141,9 +142,26 @@ await t('crm_link_card', { workspaceId: WS, organisationId: org.id, cardId: card
 await t('crm_move_stage', { workspaceId: WS, organisationId: org.id, stageId: lost.id, lostReason: 'Smoke test' }, { check: (d: any) => (d.lostReason === 'Smoke test' ? true : 'no reason stored') });
 await t('crm_archive_organisation', { workspaceId: WS, organisationId: org.id, archived: true });
 
+// ── QA (needs a workspace with QA on: QA_WORKSPACE_ID, else this one) ─────
+const QWS = process.env.QA_WORKSPACE_ID ?? WS;
+const tpl = `---\napp: Smoke App\nversion: 0.0.${Date.now() % 100000}\nbuild: 1\nplatform: iOS TestFlight\n---\n# Smoke round\n\n## Before you start\n- Use the **test** account.\n\n## A · Sign in\n- A1 | Open the app and sign in | Home loads\n- A2 | Sign out | Back on the sign-in screen\n`;
+const qb = await t<any>('qa_add_build', { workspaceId: QWS, template: tpl }, { check: (d) => (d?.id && d.cases === 2 ? true : `unexpected: ${JSON.stringify(d)}`) });
+await t('qa_add_build', { workspaceId: QWS, template: tpl }, { check: (d: any) => (d.exists ? true : 'duplicate not detected') });
+await t('qa_add_build', { workspaceId: QWS, template: '---\napp: X\n---' }, { expectError: /version/ });
+await t('qa_list_builds', { workspaceId: QWS }, { check: (d: any[]) => (d.some((b) => b.id === qb.id) ? true : 'build missing') });
+const qd = await t<any>('qa_get_build', { workspaceId: QWS, build: qb.slug }, { check: (d) => (d.cases?.length === 2 ? true : 'cases missing') });
+const qr = await t<any>('qa_start_run', { workspaceId: QWS, buildId: qb.id, device: 'Pixel 8' }, { check: (d) => (d?.id ? true : 'no run') });
+await t('qa_record_result', { workspaceId: QWS, runId: qr.id, caseId: qd.cases[0].id, status: 'pass' });
+await t('qa_record_result', { workspaceId: QWS, runId: qr.id, caseId: qd.cases[1].id, status: 'fail', note: 'Stays on Home after sign out', severity: 'high' });
+await t('qa_report_issue', { workspaceId: QWS, runId: qr.id, kind: 'improvement', title: 'Remember the last email', caseCode: 'A1' });
+await t('qa_finish_run', { workspaceId: QWS, runId: qr.id, notes: 'Smoke run' });
+await t('qa_get_report', { workspaceId: QWS, build: qb.slug }, { check: (d: any) => (String(d).includes('Stays on Home after sign out') && String(d).includes('[high]') ? true : 'report missing the failure') });
+await t('qa_set_build_status', { workspaceId: QWS, buildId: qb.id, status: 'needs_fixes' });
+cleanupExtra.push(`/workspaces/${QWS}/qa/builds/${qb.id}`);
+
 // ── Cleanup (REST, as the same person) ───────────────────────────────────
 const del = async (path: string) => fetch(`${BASE}/api/v1${path}`, { method: 'DELETE', headers: { ...auth.headers, 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) }).then((r) => r.status);
-cleanup = [await del(`/boards/${board.id}`), await del(`/boards/${board2.id}`), await del(`/workspaces/${WS}/crm/organisations/${org.id}`)];
+cleanup = [...(await Promise.all(cleanupExtra.map((p) => del(p)))), await del(`/boards/${board.id}`), await del(`/boards/${board2.id}`), await del(`/workspaces/${WS}/crm/organisations/${org.id}`)];
 await client.close();
 } catch (err) {
   aborted = (err as Error).message;

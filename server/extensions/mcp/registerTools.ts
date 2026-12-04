@@ -16,6 +16,7 @@ import { registerGetStateTransitionRules } from './tools/getStateTransitionRules
 import { registerCopyStateTransitions } from './tools/copyStateTransitions';
 import { registerCrmTools } from './tools/crm';
 import { registerBoardTools } from './tools/boards';
+import { registerQaTools } from './tools/qa';
 
 // token is threaded through to every tool so each API call uses the correct
 // credential — the env token for stdio mode, the request's Bearer token for HTTP mode.
@@ -42,4 +43,6 @@ export function registerMcpTools(server: McpServer, token: string): void {
   registerCrmTools(server, token);
   // Finding boards and changing cards fully.
   registerBoardTools(server, token);
+  // QA: add builds from templates, reports, statuses, results.
+  registerQaTools(server, token);
 }
