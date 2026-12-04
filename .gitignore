@@ -79,3 +79,6 @@ playwright-report/
 .task.resume
 .agent-loop-current-log
 console-errors.txt
+
+# Internal planning (roadmap, review notes) — kept local
+todo/
