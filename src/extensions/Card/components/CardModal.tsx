@@ -1,3 +1,4 @@
+import { COVER_GROUPS, COVER_PHOTOS, coverFull, coverThumb, type CoverPhoto } from './coverPhotos';
 // CardModal — full detail Radix Dialog modal for viewing and editing a card.
 // URL-driven: ?card=:id opens the modal; closing clears the query param.
 // Two-column layout: left = content, right = ActivityFeed (ResizablePanels).
@@ -303,6 +304,20 @@ const CardModal = ({
     previewSurfaceStyle = { background: 'linear-gradient(135deg, #64748b 0%, #334155 100%)' };
   }
 
+  const [photoGroup, setPhotoGroup] = useState<CoverPhoto['group']>('events');
+  // A stock photo goes through the same upload as a chosen file.
+  const pickStockCover = async (photo: CoverPhoto) => {
+    setCoverUploadError(null);
+    try {
+      const res = await fetch(coverFull(photo));
+      if (!res.ok) throw new Error('missing');
+      const blob = await res.blob();
+      uploadCover([new File([blob], `${photo.id}.webp`, { type: 'image/webp' })]);
+    } catch {
+      setCoverUploadError('Could not load that photo. Try another.');
+    }
+  };
+
   const handlePickCoverFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -408,10 +423,8 @@ const CardModal = ({
                 </button>
 
                 {coverMenuOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border bg-bg-surface p-3 shadow-xl">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                      Size
-                    </p>
+                  <div className="absolute right-0 top-full z-50 mt-2 w-[340px] rounded-xl border border-border bg-bg-surface p-3 shadow-[0_12px_32px_rgba(0,0,0,0.14)]">
+                    <p className="mb-2 text-xs font-semibold text-muted">Size</p>
                     <div className="mb-3 grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -459,9 +472,39 @@ const CardModal = ({
                       </button>
                     </div>
 
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                      Colors
-                    </p>
+                    {/* Free photos, grouped; picking one uploads it as this card's cover. */}
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-xs font-semibold text-muted">Photos</p>
+                      <div className="flex gap-0.5 rounded-lg bg-bg-overlay p-0.5">
+                        {COVER_GROUPS.map((g) => (
+                          <button
+                            key={g.value}
+                            type="button"
+                            onClick={() => setPhotoGroup(g.value)}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${photoGroup === g.value ? 'bg-bg-surface text-base shadow-sm' : 'text-subtle hover:text-base'}`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mb-3 grid max-h-44 grid-cols-3 gap-1.5 overflow-y-auto">
+                      {COVER_PHOTOS.filter((p) => p.group === photoGroup).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={coverUploading}
+                          onClick={() => void pickStockCover(p)}
+                          title={`Photo by ${p.author} (Unsplash)`}
+                          className="group relative aspect-video overflow-hidden rounded-md bg-bg-overlay disabled:opacity-50"
+                          aria-label={`Use photo by ${p.author} as the cover`}
+                        >
+                          <img src={coverThumb(p)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="mb-2 text-xs font-semibold text-muted">Colours</p>
                     <div className="mb-3 grid grid-cols-5 gap-2">
                       {COVER_COLORS.map((color) => (
                         <button

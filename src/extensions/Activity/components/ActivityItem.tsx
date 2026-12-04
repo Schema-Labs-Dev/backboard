@@ -1,3 +1,4 @@
+import { Avatar } from '~/common/components/ui';
 // Human-readable description for a single activity event.
 import { Link } from 'react-router-dom';
 import translations from '../translations/en.json';
@@ -160,7 +161,7 @@ const ActivityItem = ({ activity, actorName, boardId }: Props) => {
         {before}
         <Link
           to={cardPath({ id: cardId })}
-          className="break-all font-medium underline underline-offset-2 transition-opacity hover:opacity-75"
+          className="break-words font-semibold text-base hover:text-primary"
         >
           {quotedValue}
         </Link>
@@ -170,16 +171,26 @@ const ActivityItem = ({ activity, actorName, boardId }: Props) => {
   };
 
   return (
-    <div className="flex items-start gap-2 py-1.5 text-sm">
-      <div className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-blue-400" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        {renderDescription()}
-        <span className="ml-2 text-xs text-muted">
-          {new Date(activity.created_at).toLocaleString()}
-        </span>
-      </div>
+    <div className="flex items-start gap-3 py-2.5 text-[13px]">
+      <Avatar name={actorName ?? '?'} size={26} />
+      <div className="min-w-0 flex-1 pt-0.5 text-muted [&_.text-base]:text-muted">{renderDescription()}</div>
+      <time dateTime={activity.created_at} title={new Date(activity.created_at).toLocaleString()} className="shrink-0 pt-0.5 text-xs text-subtle">
+        {relativeTime(activity.created_at)}
+      </time>
     </div>
   );
 };
+
+/** "just now", "5m ago", "3h ago", "2d ago", or a date. */
+function relativeTime(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return '';
+  const sec = (Date.now() - t) / 1000;
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
 
 export default ActivityItem;

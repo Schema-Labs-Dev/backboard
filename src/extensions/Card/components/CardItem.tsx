@@ -338,7 +338,7 @@ const CardItemContent = memo(
                 className="block w-full h-auto"
                 loading="lazy"
               />
-              <div className="absolute inset-0 bg-black/28" aria-hidden="true" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/5" aria-hidden="true" />
             </>
           ) : (
             <div
