@@ -11,6 +11,7 @@ import {
 import type { WorkspaceMember, Role } from '../api';
 import RoleBadge from './RoleBadge';
 import Button from '../../../common/components/Button';
+import { Avatar, Chip } from '~/common/components/ui';
 
 const ASSIGNABLE_ROLES: Role[] = ['OWNER', 'ADMIN', 'MEMBER', 'VIEWER'];
 
@@ -60,72 +61,85 @@ const MemberList = ({ workspaceId, members, currentUserId, canManageMembers }: M
   })();
 
   if (members.length === 0) {
-    return <p className="text-sm text-muted">No members found.</p>;
+    return <p className="px-5 py-10 text-center text-sm text-subtle">No members yet.</p>;
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div>
       {(removeErrorMessage || updateRoleError) && (
-        <p role="alert" className="mb-2 text-sm text-danger">
+        <p role="alert" className="border-b border-border bg-danger/5 px-5 py-2.5 text-sm text-danger">
           {removeErrorMessage ?? 'Role update failed. Please try again.'}
         </p>
       )}
 
-      <table className="min-w-full divide-y divide-border text-sm">
+      <table className="min-w-full text-sm">
         <thead>
-          <tr>
-            <th className="px-4 py-2 text-left font-medium text-muted">Email</th>
-            <th className="px-4 py-2 text-left font-medium text-muted">Role</th>
-            {canManageMembers && (
-              <th className="px-4 py-2 text-left font-medium text-muted">Actions</th>
-            )}
+          <tr className="border-b border-border bg-bg-overlay/60">
+            <th className="px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle">Person</th>
+            <th className="px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle">Role</th>
+            {canManageMembers && <th className="px-5 py-2.5" aria-label="Actions" />}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {members.map((member) => (
-            <tr key={member.userId}>
-              <td className="px-4 py-2 text-base">{member.email}</td>
-              <td className="px-4 py-2">
-                {canManageMembers && member.userId !== currentUserId ? (
-                  <select
-                    value={member.role}
-                    onChange={(e) => {
-                      handleRoleChange(member.userId, e.target.value as Role);
-                    }}
-                    aria-label={`Change role for ${member.email}`}
-                    className="rounded border border-border bg-bg-overlay text-base px-2 py-0.5 text-xs"
-                  >
-                    {ASSIGNABLE_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r.charAt(0) + r.slice(1).toLowerCase()}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <RoleBadge role={member.role} />
-                )}
-              </td>
-              {canManageMembers && (
-                <td className="px-4 py-2">
-                  {/* Prevent removing yourself or the last owner */}
-                  {member.userId !== currentUserId && !isLastOwner(member) && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      onClick={() => {
-                        handleRemoveConfirm(member.userId);
-                      }}
-                      aria-label={`Remove ${member.email}`}
-                      className="!text-danger"
-                    >
-                      Remove
-                    </Button>
-                  )}
-                  {isLastOwner(member) && <span className="text-xs text-muted">Last owner</span>}
+          {members.map((member) => {
+            const you = member.userId === currentUserId;
+            const name = member.name?.trim() || member.email.split('@')[0] || member.email;
+            return (
+              <tr key={member.userId} className="transition-colors hover:bg-bg-overlay/50">
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={member.name || member.email} size={34} />
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 truncate font-semibold text-base">
+                        {name}
+                        {you && <Chip>You</Chip>}
+                      </p>
+                      <p className="truncate text-xs text-subtle">{member.email}</p>
+                    </div>
+                  </div>
                 </td>
-              )}
-            </tr>
-          ))}
+                <td className="px-5 py-3">
+                  {canManageMembers && !you ? (
+                    <select
+                      value={member.role}
+                      onChange={(e) => {
+                        handleRoleChange(member.userId, e.target.value as Role);
+                      }}
+                      aria-label={`Change role for ${member.email}`}
+                      className="h-8 rounded-lg border border-border bg-bg-surface px-2 text-xs font-medium text-base hover:border-border-strong focus:border-primary focus:outline-none"
+                    >
+                      {ASSIGNABLE_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r.charAt(0) + r.slice(1).toLowerCase()}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <RoleBadge role={member.role} />
+                  )}
+                </td>
+                {canManageMembers && (
+                  <td className="px-5 py-3 text-right">
+                    {/* Prevent removing yourself or the last owner */}
+                    {!you && !isLastOwner(member) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          handleRemoveConfirm(member.userId);
+                        }}
+                        aria-label={`Remove ${member.email}`}
+                        className="!text-danger hover:!bg-danger/10"
+                      >
+                        Remove
+                      </Button>
+                    )}
+                    {isLastOwner(member) && <span className="text-xs text-subtle">Only owner</span>}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
@@ -137,7 +151,7 @@ const MemberList = ({ workspaceId, members, currentUserId, canManageMembers }: M
           aria-labelledby="confirm-remove-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
         >
-          <div className="rounded-lg bg-bg-surface p-6 shadow-xl">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-bg-surface p-6 shadow-[0_12px_32px_rgba(23,21,59,0.16)]">
             <h3 id="confirm-remove-title" className="mb-2 font-semibold">
               Remove member?
             </h3>

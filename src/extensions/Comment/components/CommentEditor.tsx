@@ -1447,7 +1447,7 @@ const CommentEditor = ({
       )}
 
       <div
-        className="w-full min-w-0 rounded-lg border border-border bg-bg-base overflow-visible focus-within:ring-2 focus-within:ring-blue-400"
+        className="w-full min-w-0 rounded-lg border border-border bg-bg-surface overflow-visible focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
         onKeyDown={handleKeyDown}
       >
         {/* Single-line toolbar — never wraps */}

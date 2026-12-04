@@ -541,7 +541,7 @@ const CardChecklist = ({
   return (
     <section aria-label={translations['card.checklist.sectionAria']}>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">Checklists</h3>
+        <h3 className="text-[13px] font-semibold text-base">Checklists</h3>
         {!disabled && (
           <Button
             type="button"

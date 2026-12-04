@@ -1,3 +1,4 @@
+import { COVER_GROUPS, COVER_PHOTOS, coverFull, coverThumb, type CoverPhoto } from './coverPhotos';
 // CardModal — full detail Radix Dialog modal for viewing and editing a card.
 // URL-driven: ?card=:id opens the modal; closing clears the query param.
 // Two-column layout: left = content, right = ActivityFeed (ResizablePanels).
@@ -303,6 +304,20 @@ const CardModal = ({
     previewSurfaceStyle = { background: 'linear-gradient(135deg, #64748b 0%, #334155 100%)' };
   }
 
+  const [photoGroup, setPhotoGroup] = useState<CoverPhoto['group']>('events');
+  // A stock photo goes through the same upload as a chosen file.
+  const pickStockCover = async (photo: CoverPhoto) => {
+    setCoverUploadError(null);
+    try {
+      const res = await fetch(coverFull(photo));
+      if (!res.ok) throw new Error('missing');
+      const blob = await res.blob();
+      uploadCover([new File([blob], `${photo.id}.webp`, { type: 'image/webp' })]);
+    } catch {
+      setCoverUploadError('Could not load that photo. Try another.');
+    }
+  };
+
   const handlePickCoverFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -347,7 +362,7 @@ const CardModal = ({
           {/* Visually-hidden title for screen-reader accessibility (Radix requirement) */}
           <Dialog.Title className="sr-only">Card: {card.title}</Dialog.Title>
           <div
-            className="bg-bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-5xl mx-auto flex flex-col max-h-[calc(100vh-5rem)]"
+            className="bg-bg-surface border border-border rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.18)] w-full max-w-[1080px] mx-auto flex flex-col max-h-[calc(100vh-5rem)]"
             data-card-modal-content="true"
           >
             <input
@@ -360,7 +375,7 @@ const CardModal = ({
 
             {hasCover && (
               <div
-                className={`w-full overflow-hidden rounded-t-2xl ${(card.cover_size ?? 'SMALL') === 'FULL' ? 'h-44' : 'h-28'}`}
+                className={`relative w-full overflow-hidden rounded-t-2xl ${(card.cover_size ?? 'SMALL') === 'FULL' ? 'h-48' : 'h-36'}`}
                 style={
                   card.cover_image_url
                     ? undefined
@@ -371,7 +386,7 @@ const CardModal = ({
                   <img
                     src={card.cover_image_url}
                     alt="Card cover"
-                    className="h-full w-full object-contain"
+                    className="h-full w-full object-cover"
                     loading="eager"
                     draggable={false}
                   />
@@ -382,17 +397,20 @@ const CardModal = ({
             )}
 
             {/* Header */}
-            <div className="flex items-start gap-2 p-5 pb-2">
+            <div className="flex items-start gap-2 px-6 pb-3 pt-5">
               <div className="flex-1 min-w-0">
-                <CardTitle title={card.title} onSave={onTitleSave} disabled={isReadOnly} />
-                <p className="mt-1 text-xs text-subtle px-2">
-                  in list <span className="text-link font-medium">{listTitle}</span> · {boardTitle}
+                {/* Where it lives, then what it is. */}
+                <p className="mb-1 flex items-center gap-1.5 px-2 text-[12px] font-medium text-subtle">
+                  <span className="truncate">{boardTitle}</span>
+                  <span aria-hidden="true">›</span>
+                  <span className="inline-flex items-center rounded-md bg-bg-overlay px-1.5 py-0.5 text-[12px] font-semibold text-base">{listTitle}</span>
                 </p>
+                <CardTitle title={card.title} onSave={onTitleSave} disabled={isReadOnly} />
               </div>
               <div className="relative" ref={coverMenuRef}>
                 <button
                   type="button"
-                  className="rounded-lg px-2.5 py-2 text-sm text-muted hover:bg-bg-overlay hover:text-base transition-colors disabled:opacity-40"
+                  className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted hover:bg-bg-overlay hover:text-base transition-colors disabled:opacity-40"
                   onClick={() => {
                     setCoverMenuOpen((openState) => !openState);
                   }}
@@ -405,10 +423,8 @@ const CardModal = ({
                 </button>
 
                 {coverMenuOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border bg-bg-surface p-3 shadow-xl">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                      Size
-                    </p>
+                  <div className="absolute right-0 top-full z-50 mt-2 w-[340px] rounded-xl border border-border bg-bg-surface p-3 shadow-[0_12px_32px_rgba(0,0,0,0.14)]">
+                    <p className="mb-2 text-xs font-semibold text-muted">Size</p>
                     <div className="mb-3 grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -456,9 +472,39 @@ const CardModal = ({
                       </button>
                     </div>
 
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                      Colors
-                    </p>
+                    {/* Free photos, grouped; picking one uploads it as this card's cover. */}
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-xs font-semibold text-muted">Photos</p>
+                      <div className="flex gap-0.5 rounded-lg bg-bg-overlay p-0.5">
+                        {COVER_GROUPS.map((g) => (
+                          <button
+                            key={g.value}
+                            type="button"
+                            onClick={() => setPhotoGroup(g.value)}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${photoGroup === g.value ? 'bg-bg-surface text-base shadow-sm' : 'text-subtle hover:text-base'}`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mb-3 grid max-h-44 grid-cols-3 gap-1.5 overflow-y-auto">
+                      {COVER_PHOTOS.filter((p) => p.group === photoGroup).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={coverUploading}
+                          onClick={() => void pickStockCover(p)}
+                          title={`Photo by ${p.author} (Unsplash)`}
+                          className="group relative aspect-video overflow-hidden rounded-md bg-bg-overlay disabled:opacity-50"
+                          aria-label={`Use photo by ${p.author} as the cover`}
+                        >
+                          <img src={coverThumb(p)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="mb-2 text-xs font-semibold text-muted">Colours</p>
                     <div className="mb-3 grid grid-cols-5 gap-2">
                       {COVER_COLORS.map((color) => (
                         <button
@@ -511,7 +557,7 @@ const CardModal = ({
             </div>
 
             {/* Metadata strip — labels, members, dates */}
-            <div className="px-5 pb-2">
+            <div className="mx-6 mb-3 rounded-xl border border-border px-4 py-3">
               <CardMetaStrip
                 labels={labels}
                 allLabels={allLabels}
@@ -565,7 +611,7 @@ const CardModal = ({
               <ResizablePanels
                 className="flex-1 min-h-0"
                 left={
-                  <div className="h-full min-h-0 p-5 pt-3 pr-3 space-y-6">
+                  <div className="h-full min-h-0 px-6 pb-6 pt-3 pr-4 space-y-7">
                     <CardDescriptionTiptap
                       boardId={boardId}
                       cardId={card.id}
@@ -622,7 +668,7 @@ const CardModal = ({
                   </div>
                 }
                 right={
-                  <div className="h-full min-h-0 p-5 pt-3 pl-3 border-l border-gray-100">
+                  <div className="h-full min-h-0 bg-bg-overlay/30 p-5 pt-3 pl-4">
                     <ActivityFeed
                       boardId={boardId}
                       cardId={card.id}

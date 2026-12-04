@@ -1,4 +1,4 @@
-// CliDocsPage — developer reference for the ChimeDeck CLI.
+// CliDocsPage — developer reference for the Backboard CLI.
 // Route: /developer/cli (private, within AppShell)
 import { useNavigate } from 'react-router-dom';
 import { CommandLineIcon } from '@heroicons/react/24/outline';
@@ -63,7 +63,7 @@ const CliDocsPage = () => {
         <div className="mx-auto max-w-3xl px-8 py-10 space-y-2">
           <Section id="overview">
             <InfoCallout className="mb-6">
-              The CLI is a thin wrapper around ChimeDeck REST endpoints. It supports human-friendly
+              The CLI is a thin wrapper around Backboard REST endpoints. It supports human-friendly
               output by default and raw JSON via <Code>--json</Code> for scripting.
             </InfoCallout>
             <P>

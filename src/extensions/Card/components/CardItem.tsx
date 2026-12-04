@@ -23,13 +23,8 @@ import CardCustomFieldBadges from './CardCustomFieldBadges';
 
 import type { CustomFieldValue } from '../../CustomFields/types';
 
-const CARD_ITEM_SHADOW = [
-  '0 3px 8px 0 rgba(0, 0, 0, 0.05)',
-  '0 10px 15px 0 rgba(0, 0, 0, 0.04)',
-  '0 23px 20px 0 rgba(0, 0, 0, 0.03)',
-  '0 42px 24px 0 rgba(0, 0, 0, 0.01)',
-  '0 65px 26px 0 rgba(0, 0, 0, 0)',
-].join(', ');
+// A hairline lift, not a float: cards sit on the column like the Evoke admin's rows.
+const CARD_ITEM_SHADOW = '0 1px 1px rgba(16, 24, 40, 0.04)';
 
 export interface CardItemProps {
   card: Card;
@@ -343,7 +338,7 @@ const CardItemContent = memo(
                 className="block w-full h-auto"
                 loading="lazy"
               />
-              <div className="absolute inset-0 bg-black/28" aria-hidden="true" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/5" aria-hidden="true" />
             </>
           ) : (
             <div
@@ -475,7 +470,7 @@ const CardItem = ({
     [transform?.x, transform?.y, isDragging, isOverlay]
   );
 
-  let surfaceClass = 'bg-bg-surface hover:bg-bg-overlay border-border';
+  let surfaceClass = 'bg-bg-surface hover:border-border-strong border-border';
   if (useBackgroundImageMode) {
     surfaceClass = 'bg-transparent hover:bg-transparent border-transparent';
   }
@@ -488,8 +483,8 @@ const CardItem = ({
       {...attributes}
       {...listeners}
       data-dnd-card-id={card.id}
-      className={`${surfaceClass} ${borderClass} rounded-lg overflow-hidden cursor-pointer transition-colors shrink-0${
-        isOverlay ? ' rotate-2 scale-105 shadow-2xl opacity-90 pointer-events-none' : ''
+      className={`${surfaceClass} ${borderClass} rounded-[10px] overflow-hidden cursor-pointer transition-colors shrink-0${
+        isOverlay ? ' rotate-[1.5deg] shadow-[0_12px_28px_rgba(0,0,0,0.16)] pointer-events-none' : ''
       }`}
       role="button"
       tabIndex={0}

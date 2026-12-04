@@ -11,7 +11,17 @@ export interface Workspace {
   // without a separate members request (GUESTs cannot call the members endpoint).
   callerRole?: Role;
   createdAt: string;
+  /** Backboard: what the workspace is for, and which sections it shows. */
+  type?: WorkspaceType;
+  modules?: WorkspaceModules;
+  memberCount?: number;
+  boardCount?: number;
+  members?: { id: string; name: string | null; email: string; avatarUrl: string | null }[];
 }
+
+export type WorkspaceType = 'company' | 'engineering' | 'product' | 'sales' | 'operations' | 'marketing';
+export type WorkspaceModule = 'crm' | 'sprints' | 'roadmap' | 'content' | 'events';
+export type WorkspaceModules = Record<WorkspaceModule, boolean>;
 
 export interface WorkspaceMember {
   userId: string;
@@ -52,23 +62,27 @@ export async function getWorkspace({
 export async function createWorkspace({
   api,
   name,
+  type,
 }: {
   api: { post: <B, T>(url: string, body: B) => Promise<T> };
   name: string;
+  type?: WorkspaceType;
 }): Promise<{ data: Workspace }> {
-  return api.post<{ name: string }, { data: Workspace }>('/workspaces', { name });
+  return api.post<{ name: string; type?: WorkspaceType }, { data: Workspace }>('/workspaces', { name, ...(type ? { type } : {}) });
 }
 
 export async function updateWorkspace({
   api,
   workspaceId,
-  name,
+  ...changes
 }: {
   api: { patch: <B, T>(url: string, body: B) => Promise<T> };
   workspaceId: string;
-  name: string;
+  name?: string;
+  type?: WorkspaceType;
+  modules?: Partial<WorkspaceModules>;
 }): Promise<{ data: Workspace }> {
-  return api.patch<{ name: string }, { data: Workspace }>(`/workspaces/${workspaceId}`, { name });
+  return api.patch<typeof changes, { data: Workspace }>(`/workspaces/${workspaceId}`, changes);
 }
 
 export async function deleteWorkspace({

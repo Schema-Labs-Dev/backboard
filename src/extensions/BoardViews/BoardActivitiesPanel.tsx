@@ -5,6 +5,7 @@ import { getBoardActivities } from './api';
 import type { BoardTimelineItem } from './types';
 import ActivityItem, { type Activity } from '~/extensions/Activity/components/ActivityItem';
 import Button from '~/common/components/Button';
+import { Avatar } from '~/common/components/ui';
 import translations from './translations/en.json';
 
 interface Props {
@@ -66,10 +67,6 @@ const BoardActivitiesPanel = ({ boardId, onCardClick }: Props) => {
 
   const visibleItems = Array.isArray(items) ? items : [];
 
-  if (error) {
-    return <p className="p-4 text-sm text-danger">{error}</p>;
-  }
-
   // Build actor name map for activity items
   const actorNames: Record<string, string> = {};
   for (const item of visibleItems) {
@@ -78,81 +75,92 @@ const BoardActivitiesPanel = ({ boardId, onCardClick }: Props) => {
     }
   }
 
+  // Group by day: Today, Yesterday, then dates.
+  const dayLabel = (iso: string) => {
+    const d = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 864e5);
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  };
+  const groups: { label: string; items: BoardTimelineItem[] }[] = [];
+  for (const item of visibleItems) {
+    const label = dayLabel(item.data.created_at);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+
   return (
-    <div className="p-4">
-      {visibleItems.length === 0 && !loading && (
-        <p className="text-sm italic text-muted">No activity yet.</p>
-      )}
+    <div className="mx-auto w-full max-w-3xl px-6 py-6">
+      <div className="mb-4">
+        <h2 className="text-lg font-semibold tracking-[-0.01em] text-base">Activity</h2>
+        <p className="mt-0.5 text-sm text-subtle">Everything that happened on this board, newest first.</p>
+      </div>
+      {error ? <p className="mb-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">{error}</p> : null}
 
-      <div className="divide-y divide-border">
-        {visibleItems.map((item) => {
-          if (item.kind === 'activity') {
-            return (
-              <ActivityItem
-                key={`activity-${item.data.id}`}
-                activity={toActivity(item as BoardTimelineItem & { kind: 'activity' })}
-                actorName={actorNames[item.data.actor_id]}
-                boardId={boardId}
-              />
-            );
-          }
+      {visibleItems.length === 0 && !loading ? (
+        <div className="rounded-2xl border border-border bg-bg-surface px-6 py-16 text-center">
+          <p className="text-sm font-semibold text-base">No activity yet</p>
+          <p className="mt-1 text-sm text-subtle">Cards created, moved and commented on show up here.</p>
+        </div>
+      ) : null}
 
-          const comment = item.data;
-          const authorName = comment.author_name ?? comment.author_email ?? 'Unknown';
-          const commentCardTitle = comment.card_title ?? 'Untitled card';
-          return (
-            <div key={`comment-${comment.id}`} className="flex items-start gap-2 py-1.5 text-sm">
-              <div
-                className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-blue-400"
-                aria-hidden="true"
-              />
-              <div className="flex-1">
-                <span>
-                  <span className="font-medium">{authorName}</span>{' '}
-                  {comment.deleted ? (
-                    <span className="italic text-muted">deleted a comment on </span>
-                  ) : (
-                    <>commented on </>
-                  )}
-                  {onCardClick ? (
-                    <button
-                      type="button"
-                      className="font-medium underline underline-offset-2 transition-opacity hover:opacity-75"
-                      onClick={() => {
-                        onCardClick(comment.card_id);
-                      }}
-                    >
-                      {`"${commentCardTitle}"`}
-                    </button>
-                  ) : (
-                    <span className="font-medium">{`"${commentCardTitle}"`}</span>
-                  )}
-                  {!comment.deleted && <span className="text-muted">: {comment.content}</span>}
-                </span>
-                <span className="ml-2 text-xs text-muted">
-                  {new Date(comment.created_at).toLocaleString()}
-                </span>
-              </div>
+      <div className="grid gap-5">
+        {groups.map((g) => (
+          <section key={g.label}>
+            <h3 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle">{g.label}</h3>
+            <div className="divide-y divide-border rounded-2xl border border-border bg-bg-surface px-4">
+              {g.items.map((item) => {
+                if (item.kind === 'activity') {
+                  return (
+                    <ActivityItem
+                      key={`activity-${item.data.id}`}
+                      activity={toActivity(item as BoardTimelineItem & { kind: 'activity' })}
+                      actorName={actorNames[item.data.actor_id]}
+                      boardId={boardId}
+                    />
+                  );
+                }
+                const comment = item.data;
+                const authorName = comment.author_name ?? comment.author_email ?? 'Unknown';
+                const commentCardTitle = comment.card_title ?? 'Untitled card';
+                return (
+                  <div key={`comment-${comment.id}`} className="flex items-start gap-3 py-2.5 text-[13px]">
+                    <Avatar name={authorName} size={26} />
+                    <div className="min-w-0 flex-1 pt-0.5 text-muted">
+                      <span className="font-semibold text-base">{authorName}</span> {comment.deleted ? 'deleted a comment on ' : 'commented on '}
+                      {onCardClick ? (
+                        <button type="button" className="font-semibold text-base hover:text-primary" onClick={() => onCardClick(comment.card_id)}>
+                          {commentCardTitle}
+                        </button>
+                      ) : (
+                        <span className="font-semibold text-base">{commentCardTitle}</span>
+                      )}
+                      {!comment.deleted && comment.content ? (
+                        <p className="mt-1.5 line-clamp-3 rounded-lg border border-border bg-bg-overlay/40 px-3 py-2 text-[13px] text-base">{comment.content}</p>
+                      ) : null}
+                    </div>
+                    <time className="shrink-0 pt-0.5 text-xs text-subtle" title={new Date(comment.created_at).toLocaleString()}>
+                      {new Date(comment.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                    </time>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </section>
+        ))}
       </div>
 
-      {loading && (
-        <p className="mt-2 text-xs text-muted">{translations['BoardViews.loadingComments']}</p>
-      )}
-
-      {hasMore && !loading && (
-        <Button
-          variant="link"
-          size="sm"
-          onClick={() => {
-            void loadPage(cursor);
-          }}
-        >
-          Load more
-        </Button>
-      )}
+      {loading ? <p className="mt-3 text-xs text-subtle">Loading…</p> : null}
+      {hasMore && !loading ? (
+        <div className="mt-4 text-center">
+          <Button variant="secondary" size="sm" onClick={() => void loadPage(cursor)}>
+            Load more
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 };

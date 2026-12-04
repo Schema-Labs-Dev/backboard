@@ -266,3 +266,29 @@ export async function patchBoardIntegrations({
     settings
   );
 }
+
+/**
+ * A board's workspace. The list endpoint returns raw rows (`workspace_id`),
+ * though the type says `workspaceId`; read either.
+ */
+export function boardWorkspaceId(b: Board): string | undefined {
+  return b.workspaceId ?? (b as unknown as { workspace_id?: string }).workspace_id;
+}
+
+/** The short id used in board links, when the row has one. */
+export function boardShortId(b: Board): string {
+  return (b as unknown as { short_id?: string; shortId?: string }).short_id ?? (b as unknown as { shortId?: string }).shortId ?? b.id;
+}
+
+/** A board's colour (Evoke-palette gradient), the same everywhere it's shown. [theme-exception] */
+export const BOARD_COVERS = [
+  'linear-gradient(135deg, #2747d8 0%, #4f68f2 100%)',
+  'linear-gradient(135deg, #17153b 0%, #2a2758 100%)',
+  'linear-gradient(135deg, #4f68f2 0%, #8a9bff 100%)',
+  'linear-gradient(135deg, #f45a84 0%, #f6c76f 100%)',
+  'linear-gradient(135deg, #0ea5a4 0%, #4f68f2 100%)',
+  'linear-gradient(135deg, #8b5cf6 0%, #2747d8 100%)',
+];
+export function boardTone(title: string): string {
+  return BOARD_COVERS[(Array.from(title).reduce((h, c) => (h * 33) ^ c.charCodeAt(0), 5381) >>> 0) % BOARD_COVERS.length]!;
+}

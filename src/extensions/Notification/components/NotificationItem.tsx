@@ -45,6 +45,18 @@ function buildActionCopy(notification: Notification, currentUserId: string | nul
   const { isCurrentUser, targetName } = resolveTargetUserCopy({ notification, currentUserId });
 
   switch (notification.type) {
+    case 'crm_task_assigned':
+      return `gave you ${notification.title ?? 'a task'}`;
+    case 'crm_task_reassigned_away':
+      return `took over ${notification.title ?? 'a task'} from you`;
+    case 'crm_task_overdue':
+      return notification.title ?? 'a task of yours is overdue';
+    case 'crm_task_escalated':
+      return notification.title ?? 'a task is more than 2 days late';
+    case 'crm_mention':
+      return `mentioned you ${notification.title ?? ''}`.trim();
+    case 'crm_org_assigned':
+      return `put you on ${notification.title ?? 'an organisation'}`;
     case 'card_created':
       return 'created this card';
     case 'card_moved':

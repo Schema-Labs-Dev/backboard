@@ -544,7 +544,7 @@ export function AttachmentPanel({
 
         {/* Section header */}
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-subtle flex items-center gap-1.5">
+          <h3 className="text-[13px] font-semibold text-base flex items-center gap-1.5">
             <PaperClipIcon className="h-4 w-4 text-muted" aria-hidden="true" />
             {translations['attachments.panel.title']}
           </h3>

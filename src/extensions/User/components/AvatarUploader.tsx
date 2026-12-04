@@ -63,13 +63,13 @@ export default function AvatarUploader({ avatarUrl, name }: AvatarUploaderProps)
   }
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex items-center gap-4">
       {/* Avatar display + drop zone */}
       <div
-        className={`relative cursor-pointer rounded-full border-2 transition-colors ${
-          dragOver ? 'border-indigo-400 bg-bg-overlay' : 'border-border bg-bg-surface'
+        className={`relative shrink-0 cursor-pointer rounded-full border-2 transition-colors ${
+          dragOver ? 'border-primary bg-bg-overlay' : 'border-border bg-bg-surface'
         }`}
-        style={{ width: 128, height: 128 }}
+        style={{ width: 72, height: 72 }}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
@@ -87,16 +87,14 @@ export default function AvatarUploader({ avatarUrl, name }: AvatarUploaderProps)
         {avatarUrl ? (
           <img src={avatarUrl} alt="Avatar" className="h-full w-full rounded-full object-cover" />
         ) : (
-          <span className="flex h-full w-full items-center justify-center rounded-full bg-indigo-600 text-3xl font-bold text-white">
-            {' '}
-            {/* [theme-exception]: avatar on colored bg */}
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-primary/10 text-2xl font-semibold text-primary">
             {getInitials(name) || '?'}
           </span>
         )}
 
         {uploading && (
           <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60">
-            <span className="text-sm text-base">Uploading…</span>
+            <span className="text-xs text-white">Uploading…</span>
           </div>
         )}
       </div>
@@ -110,27 +108,29 @@ export default function AvatarUploader({ avatarUrl, name }: AvatarUploaderProps)
         disabled={uploading}
       />
 
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-xs text-subtle">A square photo works best. Drop one on the circle, or:</p>
+        <div className="flex gap-2">
         <Button
-          variant="link"
+          variant="secondary"
           size="sm"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className="text-indigo-400 hover:text-indigo-300"
         >
           {translations['ProfilePage.changePhoto']}
         </Button>
         {avatarUrl && (
           <Button
-            variant="link"
+            variant="ghost"
             size="sm"
             onClick={handleRemove}
             disabled={uploading}
-            className="hover:text-danger"
+            className="hover:!text-danger"
           >
             {translations['ProfilePage.removePhoto']}
           </Button>
         )}
+        </div>
       </div>
 
       {localError && (

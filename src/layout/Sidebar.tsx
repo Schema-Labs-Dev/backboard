@@ -1,20 +1,24 @@
 // Sidebar — layout-level collapsible sidebar for all private pages.
 // Expanded: w-64 with icons + labels. Collapsed: w-16 icon-only rail with tooltips.
-import { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   PlusIcon,
-  MagnifyingGlassIcon,
   RectangleStackIcon,
+  HomeIcon,
+  FunnelIcon,
+  BuildingStorefrontIcon,
+  CheckCircleIcon,
   UsersIcon,
   BuildingOfficeIcon,
   PuzzlePieceIcon,
   UserPlusIcon,
   CommandLineIcon,
   DocumentTextIcon,
+  Cog6ToothIcon,
 } from '@heroicons/react/24/outline';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -27,6 +31,11 @@ import {
 import { selectIsGuestInActiveWorkspace } from '~/extensions/Workspace/slices/workspaceSlice';
 import { selectAuthUser, logoutThunk } from '~/extensions/Auth/duck/authDuck';
 import { isPlatformAdmin } from '~/extensions/Auth/utils/isPlatformAdmin';
+import { typeInfo, useWorkspaceModules } from '~/extensions/Workspace/workspaceTypes';
+import { WorkspaceTypeIcon } from '~/extensions/Workspace/components/WorkspaceTypeBadge';
+import { boardShortId, boardTone, boardWorkspaceId } from '~/extensions/Board/api';
+import { boardsSelector, fetchBoardsThunk } from '~/extensions/Board/containers/BoardListPage/BoardListPage.duck';
+import { StarIcon } from '@heroicons/react/24/solid';
 import { selectProfile } from '~/extensions/User/containers/ProfilePage/ProfilePage.duck';
 import { selectAdminEmailDomains, selectSubscriptionsEnabled } from '~/slices/featureFlagsSlice';
 import { openInviteModal } from '~/extensions/AdminInvite/adminInvite.slice';
@@ -36,6 +45,7 @@ import IconButton from '~/common/components/IconButton';
 import translations from '~/extensions/Workspace/translations/en.json';
 import layoutTranslations from '~/common/translations/en.json';
 import { useSidebarState } from '~/layout/hooks/useSidebarState';
+import { Logo, LogoMark } from '~/common/components/Logo';
 
 // Tooltip that only renders when the sidebar is collapsed.
 // Uses group-hover on the parent to keep the tooltip purely CSS-driven.
@@ -47,6 +57,18 @@ function CollapseTooltip({ label }: { label: string }) {
     >
       {label}
     </span>
+  );
+}
+
+/** A small uppercase heading over a group of links, as in the Evoke admin. */
+function SectionHeading({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  if (collapsed) return <li role="separator" className="my-2 border-t border-border" />;
+  return (
+    <li>
+      <p className="px-2.5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle first:pt-1">
+        {children}
+      </p>
+    </li>
   );
 }
 
@@ -81,19 +103,19 @@ function NavItem({
           onClick={onNavigate}
           className={({ isActive }) =>
             collapsed
-              ? `flex items-center justify-center rounded-lg p-2.5 transition-colors ${
+              ? `flex items-center justify-center rounded-lg border p-2.5 transition-colors ${
                   isActive
-                    ? 'bg-bg-sunken text-base'
-                    : 'text-muted hover:bg-bg-overlay hover:text-base'
+                    ? 'border-transparent bg-bg-overlay text-primary'
+                    : 'border-transparent text-subtle hover:bg-bg-overlay hover:text-base'
                 }`
-              : `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+              : `group/nav flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-sm transition-colors ${
                   isActive
-                    ? 'bg-bg-sunken text-base font-medium'
-                    : 'text-muted hover:bg-bg-overlay hover:text-base'
+                    ? 'border-transparent bg-bg-overlay font-semibold text-base [&_.nav-icon]:text-primary'
+                    : 'border-transparent font-medium text-muted hover:bg-bg-overlay/70 hover:text-base'
                 }`
           }
         >
-          <span className="shrink-0">{icon}</span>
+          <span className="nav-icon shrink-0 text-subtle">{icon}</span>
           {!collapsed && <span>{label}</span>}
           {!collapsed && badge}
         </NavLink>
@@ -184,13 +206,29 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
   // [why] Platform admin check for the global Plugin Registry — separate from workspace admin.
   const isPlatformAdminUser = isPlatformAdmin(user?.email);
 
+  const modules = useWorkspaceModules();
+  const location = useLocation();
+  const allBoards = useAppSelector(boardsSelector);
+  // Load the active workspace's boards for the nav (cached in the store, shared with the boards page).
+  useEffect(() => {
+    if (activeWorkspace?.id && !isGuest) void dispatch(fetchBoardsThunk({ workspaceId: activeWorkspace.id }));
+  }, [activeWorkspace?.id, isGuest, dispatch]);
+  const sidebarBoards = useMemo(
+    () =>
+      allBoards
+        .filter((b) => boardWorkspaceId(b) === activeWorkspace?.id && b.state !== 'ARCHIVED')
+        .sort((a, b) => Number(!!b.isStarred) - Number(!!a.isStarred) || a.title.localeCompare(b.title))
+        .slice(0, 8),
+    [allBoards, activeWorkspace?.id]
+  );
+  const canManageWorkspace = activeWorkspace?.callerRole === 'OWNER' || activeWorkspace?.callerRole === 'ADMIN';
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const handleSwitchWorkspace = (workspaceId: string) => {
     dispatch(setActiveWorkspace(workspaceId));
-    navigate(`/workspaces/${workspaceId}/boards`);
+    navigate(`/workspaces/${workspaceId}/home`);
     setSwitcherOpen(false);
   };
 
@@ -216,35 +254,33 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
     <>
       {/* Sidebar panel — transitions width between w-64 (expanded) and w-16 (collapsed) */}
       <nav
-        className={`flex h-full flex-col border-r border-border bg-bg-base overflow-hidden transition-[width] duration-300 ease-in-out ${
-          collapsed ? 'w-16' : 'w-64'
+        className={`flex h-full flex-col border-r border-border bg-bg-surface overflow-hidden transition-[width] duration-300 ease-in-out ${
+          collapsed ? 'w-16' : 'w-[248px]'
         }`}
         aria-label={layoutTranslations['Layout.sidebarAriaLabel']}
         data-testid="sidebar"
         data-collapsed={collapsed}
       >
         {/* Logo row + toggle button */}
-        <div className="flex h-14 shrink-0 items-center border-b border-border">
+        <div className="flex h-16 shrink-0 items-center border-b border-border">
           {collapsed ? (
-            <div className="flex flex-1 items-center justify-center">
-              <img
-                src="/apple-touch-icon.png"
-                alt={layoutTranslations['App.name']}
-                className="h-6 w-6 rounded-sm object-contain"
-              />
-            </div>
+            // Collapsed, the mark is the way back out: no separate arrow to squeeze in.
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={layoutTranslations['Sidebar.expandAriaLabel']}
+              data-testid="sidebar-toggle"
+              className="flex flex-1 items-center justify-center"
+            >
+              <LogoMark className="h-8 w-8" />
+            </button>
           ) : (
-            <div className="flex flex-1 items-center gap-2 px-4 overflow-hidden">
-              <img
-                src="/apple-touch-icon.png"
-                alt={layoutTranslations['App.name']}
-                className="h-6 w-6 shrink-0 rounded-sm object-contain"
-              />
-              <span className="text-base font-bold truncate">{layoutTranslations['App.name']}</span>
+            <div className="flex flex-1 items-center px-4 overflow-hidden">
+              <Logo className="h-[20px]" />
             </div>
           )}
           {/* Toggle collapse/expand button — desktop only */}
-          {!isMobile && (
+          {!isMobile && !collapsed && (
             <IconButton
               onClick={toggle}
               icon={
@@ -279,13 +315,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 aria-expanded={switcherOpen}
                 className="flex w-full justify-center rounded-lg p-2 font-normal"
               >
-                <span
-                  className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-100 dark:bg-indigo-900/40 text-xs font-bold text-indigo-700 dark:text-indigo-300"
-                  // [theme-exception] indigo workspace avatar is intentional brand colour
-                  aria-hidden="true"
-                >
-                  {(activeWorkspace?.name ?? '?').charAt(0).toUpperCase()}
-                </span>
+                <WorkspaceTypeIcon type={activeWorkspace?.type} size={30} />
               </Button>
               <CollapseTooltip
                 label={
@@ -306,9 +336,10 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                 aria-expanded={switcherOpen}
                 aria-haspopup="listbox"
                 aria-label={translations['WorkspaceSwitcher.label']}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm font-medium"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-bg-surface px-2 py-1.5 text-sm font-semibold hover:bg-bg-overlay"
               >
-                <span className="truncate">
+                <WorkspaceTypeIcon type={activeWorkspace?.type} size={30} />
+                <span className="min-w-0 flex-1 truncate text-left leading-tight">
                   {status === 'loading'
                     ? translations['WorkspaceSwitcher.loading']
                     : (activeWorkspace?.name ?? translations['WorkspaceSwitcher.noWorkspaces'])}
@@ -319,6 +350,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                       guest
                     </span>
                   )}
+                  <span className="block truncate text-[11px] font-medium text-subtle">{typeInfo(activeWorkspace?.type).label}</span>
                 </span>
                 <ChevronDownIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
               </Button>
@@ -337,7 +369,11 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                         }}
                         className="w-full rounded-none px-3 py-1.5 text-left text-sm font-normal justify-start"
                       >
-                        {ws.name}
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <WorkspaceTypeIcon type={ws.type} size={22} className="!rounded-md" />
+                          <span className="truncate">{ws.name}</span>
+                          <span className="ml-auto shrink-0 text-[11px] text-subtle">{typeInfo(ws.type).label}</span>
+                        </span>
                       </Button>
                     </li>
                   ))}
@@ -347,9 +383,23 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                       variant="ghost"
                       onClick={() => {
                         setSwitcherOpen(false);
+                        navigate('/workspaces');
+                        onClose?.();
+                      }}
+                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm font-normal justify-start"
+                    >
+                      <BuildingOfficeIcon className="h-4 w-4" aria-hidden="true" />
+                      {translations['Sidebar.allWorkspaces']}
+                    </Button>
+                  </li>
+                  <li>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setSwitcherOpen(false);
                         setShowCreateModal(true);
                       }}
-                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm text-indigo-400 hover:text-indigo-400 font-normal justify-start"
+                      className="flex w-full items-center gap-1.5 rounded-none px-3 py-1.5 text-sm text-primary hover:text-primary font-medium justify-start"
                     >
                       <PlusIcon className="h-4 w-4" aria-hidden="true" />
                       {translations['Sidebar.newWorkspace']}
@@ -362,124 +412,95 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
         </div>
 
         {/* Nav links */}
-        <div className={`flex-1 overflow-y-auto py-2 ${collapsed ? 'px-1.5' : 'px-3'}`}>
-          {/* Search — triggers Cmd+K listener in AppShell */}
-          <div className="mb-1">
-            <NavButton
-              onClick={() =>
-                document.dispatchEvent(
-                  new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })
-                )
-              }
-              icon={<MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />}
-              label={layoutTranslations['Sidebar.searchLabel']}
-              collapsed={collapsed}
-              aria-label={layoutTranslations['Sidebar.searchAriaLabel']}
-              onNavigate={onClose}
-              badge={
-                !collapsed ? (
-                  <kbd className="ml-auto rounded bg-bg-sunken px-1.5 py-0.5 text-xs text-muted">
-                    ⌘K
-                  </kbd>
-                ) : undefined
-              }
-            />
-          </div>
+        <div className={`flex-1 overflow-y-auto overflow-x-hidden py-2 ${collapsed ? 'px-2' : 'px-3'}`}>
 
           {activeWorkspace ? (
             <ul className="space-y-0.5">
+              {!isGuest && (
+                <NavItem
+                  to={`/workspaces/${activeWorkspace.id}/home`}
+                  icon={<HomeIcon className="h-[18px] w-[18px]" />}
+                  label="Home"
+                  collapsed={collapsed}
+                  onNavigate={onClose}
+                />
+              )}
               <NavItem
                 to={`/workspaces/${activeWorkspace.id}/boards`}
-                icon={<RectangleStackIcon className="h-5 w-5" />}
-                label={translations['Sidebar.boards']}
+                icon={<RectangleStackIcon className="h-[18px] w-[18px]" />}
+                label="Boards"
                 collapsed={collapsed}
                 badge={isGuest ? guestBadge : undefined}
                 onNavigate={onClose}
               />
-              {/* [why] GUEST users are not allowed to view workspace members (server enforces 403). */}
-              {!isGuest && (
-                <NavItem
-                  to={`/workspace/${activeWorkspace.id}`}
-                  icon={<UsersIcon className="h-5 w-5" />}
-                  label={translations['Sidebar.members']}
-                  collapsed={collapsed}
-                  end
-                  onNavigate={onClose}
-                />
+              {/* This workspace's boards, starred first: the nav changes with the workspace. */}
+              {!collapsed && sidebarBoards.length > 0 && (
+                <li>
+                  <ul className="ml-[19px] space-y-px border-l border-border py-0.5 pl-2">
+                    {sidebarBoards.map((b) => {
+                      const active = location.pathname.startsWith(`/b/${boardShortId(b)}`);
+                      return (
+                        <li key={b.id}>
+                          <NavLink
+                            to={`/b/${boardShortId(b)}`}
+                            onClick={onClose}
+                            className={`flex items-center gap-2 rounded-md px-2 py-[5px] text-[13px] transition-colors ${
+                              active ? 'bg-bg-overlay font-semibold text-base' : 'text-muted hover:bg-bg-overlay/70 hover:text-base'
+                            }`}
+                          >
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: boardTone(b.title) }} aria-hidden="true" />
+                            <span className="truncate">{b.title}</span>
+                            {b.isStarred ? <StarIcon className="ml-auto h-3 w-3 shrink-0 text-warning" aria-label="Starred" /> : null}
+                          </NavLink>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
               )}
-              {subscriptionsEnabled && (
-                <NavItem
-                  to={`/workspace/${activeWorkspace.id}/billing`}
-                  icon={<DocumentTextIcon className="h-5 w-5" />}
-                  label={translations['Sidebar.billing']}
-                  collapsed={collapsed}
-                  onNavigate={onClose}
-                />
-              )}
-              <NavItem
-                to="/workspaces"
-                icon={<BuildingOfficeIcon className="h-5 w-5" />}
-                label={translations['Sidebar.allWorkspaces']}
-                collapsed={collapsed}
-                end
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/plugins"
-                icon={<PuzzlePieceIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.pluginDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/mcp"
-                icon={<CommandLineIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.mcpDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/cli"
-                icon={<CommandLineIcon className="h-5 w-5" />}
-                label={layoutTranslations['Sidebar.cliDocsLabel']}
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              <NavItem
-                to="/developer/api-docs"
-                icon={<DocumentTextIcon className="h-5 w-5" />}
-                label="API Docs"
-                collapsed={collapsed}
-                onNavigate={onClose}
-              />
-              {isAdminUser && (
-                <NavButton
-                  onClick={() => dispatch(openInviteModal())}
-                  icon={<UserPlusIcon className="h-5 w-5" />}
-                  label={layoutTranslations['Sidebar.inviteExternalUser']}
-                  collapsed={collapsed}
-                  aria-label={layoutTranslations['Sidebar.inviteExternalUser']}
-                  onNavigate={onClose}
-                />
-              )}
-              {/* Administration section — visible to platform admins only */}
-              {isPlatformAdminUser && (
+              {/* The CRM, only in workspaces that have it switched on. */}
+              {!isGuest && modules.crm && (
                 <>
-                  {!collapsed && (
-                    <li>
-                      <p className="mt-3 mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-                        {layoutTranslations['Sidebar.administrationSection']}
-                      </p>
-                    </li>
-                  )}
+                  <SectionHeading collapsed={collapsed}>CRM</SectionHeading>
                   <NavItem
-                    to="/plugins"
-                    icon={<PuzzlePieceIcon className="h-5 w-5" />}
-                    label={layoutTranslations['Sidebar.pluginsLabel']}
+                    to={`/workspaces/${activeWorkspace.id}/crm`}
+                    icon={<FunnelIcon className="h-[18px] w-[18px]" />}
+                    label="Pipeline"
+                    collapsed={collapsed}
+                    end
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/table`}
+                    icon={<BuildingStorefrontIcon className="h-[18px] w-[18px]" />}
+                    label="Organisations"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/follow-ups`}
+                    icon={<CheckCircleIcon className="h-[18px] w-[18px]" />}
+                    label="Tasks"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/team`}
+                    icon={<UsersIcon className="h-[18px] w-[18px]" />}
+                    label="Team"
                     collapsed={collapsed}
                     onNavigate={onClose}
                   />
                 </>
+              )}
+              {subscriptionsEnabled && (
+                <NavItem
+                  to={`/workspace/${activeWorkspace.id}/billing`}
+                  icon={<DocumentTextIcon className="h-[18px] w-[18px]" />}
+                  label={translations['Sidebar.billing']}
+                  collapsed={collapsed}
+                  onNavigate={onClose}
+                />
               )}
             </ul>
           ) : (
@@ -496,6 +517,38 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
             )
           )}
         </div>
+
+        {/* The workspace's people and settings, out of the way of the work. */}
+        {activeWorkspace && !isGuest ? (
+          <ul className={`space-y-0.5 pb-2 ${collapsed ? 'px-2' : 'px-3'}`}>
+            <NavItem
+              to={`/workspace/${activeWorkspace.id}`}
+              icon={<UsersIcon className="h-[18px] w-[18px]" />}
+              label="Members"
+              collapsed={collapsed}
+              end
+              onNavigate={onClose}
+            />
+            {canManageWorkspace && (
+              <NavItem
+                to={`/workspaces/${activeWorkspace.id}/settings`}
+                icon={<Cog6ToothIcon className="h-[18px] w-[18px]" />}
+                label="Settings"
+                collapsed={collapsed}
+                onNavigate={onClose}
+              />
+            )}
+            {isPlatformAdminUser && (
+              <NavItem
+                to="/developer/api-docs"
+                icon={<CommandLineIcon className="h-[18px] w-[18px]" />}
+                label="Developers"
+                collapsed={collapsed}
+                onNavigate={onClose}
+              />
+            )}
+          </ul>
+        ) : null}
 
         {/* User menu */}
         <div className={`border-t border-border py-2 ${collapsed ? 'px-1.5' : 'px-3'}`}>
@@ -522,8 +575,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                     />
                   ) : (
                     <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-inverse"
-                      // [theme-exception] indigo avatar ring is intentional brand colour
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
                       aria-hidden="true"
                     >
                       {userInitial}
@@ -552,8 +604,7 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   />
                 ) : (
                   <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-inverse"
-                    // [theme-exception] indigo avatar ring
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
                     aria-hidden="true"
                   >
                     {userInitial}
@@ -609,6 +660,22 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                     {translations['Sidebar.webhooks']}
                   </NavLink>
                 </li>
+                {/* Inviting someone from outside: for whoever runs Backboard. */}
+                {isAdminUser && (
+                  <li role="none">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        dispatch(openInviteModal());
+                      }}
+                      className="block w-full px-3 py-1.5 text-left text-sm text-base hover:bg-bg-overlay transition-colors"
+                    >
+                      Invite someone
+                    </button>
+                  </li>
+                )}
                 <li role="separator" className="my-1 border-t border-border" />
                 <li role="none">
                   <Button

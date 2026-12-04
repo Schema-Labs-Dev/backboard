@@ -43,6 +43,18 @@ function buildToastMessage(notification: Notification): string {
       return `${actor} assigned you to ${card}.`;
     case 'checklist_item_assigned':
       return `${actor} assigned you to a checklist item.`;
+    case 'crm_task_assigned':
+      return `${actor} gave you ${notification.title ?? 'a task'}.`;
+    case 'crm_task_reassigned_away':
+      return `${actor} took over ${notification.title ?? 'a task'} from you.`;
+    case 'crm_task_overdue':
+      return `${notification.title ?? 'A task of yours is overdue'}.`;
+    case 'crm_task_escalated':
+      return `${notification.title ?? 'A task is more than 2 days late'}.`;
+    case 'crm_mention':
+      return `${actor} mentioned you ${notification.title ?? ''}`.trim();
+    case 'crm_org_assigned':
+      return `${actor} put you on ${notification.title ?? 'an organisation'}.`;
     default:
       return `${actor} sent a new notification.`;
   }
@@ -53,6 +65,8 @@ function buildPopupCardNavigationUrl(notification: Notification): string | null 
     board_short_id?: string | null;
     card_short_id?: string | null;
   };
+  // CRM notices carry their own in-app link.
+  if (!notification.card_id && notification.link?.startsWith('/')) return notification.link;
   if (!notification.board_id || !notification.card_id) return null;
 
   const params = new URLSearchParams();
@@ -84,6 +98,7 @@ export default function NotificationContainer() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const knownNotificationIdsRef = useRef<Set<string>>(new Set());
+  const initialFetchStartedRef = useRef(false);
   const didRequestInitialFetchRef = useRef(false);
   const hasHydratedFromInitialFetchRef = useRef(false);
 
@@ -143,7 +158,10 @@ export default function NotificationContainer() {
     const known = knownNotificationIdsRef.current;
 
     if (!hasHydratedFromInitialFetchRef.current) {
-      if (!didRequestInitialFetchRef.current || notificationStatus === 'loading') {
+      // [why] Status starts 'idle' and returns to 'idle' after the fetch; only
+      // treat the list as loaded once the fetch has actually started and ended.
+      if (notificationStatus === 'loading') initialFetchStartedRef.current = true;
+      if (!didRequestInitialFetchRef.current || !initialFetchStartedRef.current || notificationStatus === 'loading') {
         return;
       }
 
@@ -151,24 +169,9 @@ export default function NotificationContainer() {
         known.add(notification.id);
       });
       hasHydratedFromInitialFetchRef.current = true;
-
-      const unreadNotifications = notifications.filter((notification) => !notification.read);
-      if (unreadNotifications.length === 0) {
-        return;
-      }
-
-      setToasts((prev) => {
-        const next = [...prev];
-
-        unreadNotifications
-          .slice(0, 3)
-          .reverse()
-          .forEach((notification) => {
-            next.push(buildNotificationToast(notification));
-          });
-
-        return next.slice(-5);
-      });
+      // [why] Unread ones from before this page load are in the bell already;
+      // re-toasting them on every load made the same pop-ups follow you around.
+      // Only notifications that arrive while you're here pop up.
       return;
     }
 
@@ -240,6 +243,9 @@ export default function NotificationContainer() {
         navigate(search ? `${cardUrl}?${search}` : cardUrl);
       } else if (notification.board_id) {
         navigate(boardPath({ id: notification.board_id, short_id: n.board_short_id ?? null }));
+      } else if (notification.link?.startsWith('/')) {
+        // CRM notices open their organisation (only ever an in-app path).
+        navigate(notification.link);
       }
     },
     [navigate]

@@ -7,6 +7,7 @@ import AvatarUploader from '../../components/AvatarUploader';
 import ProfileForm from '../../components/ProfileForm';
 import translations from '../../translations/en.json';
 import Spinner from '~/common/components/Spinner';
+import { Page, PageHeader, Panel, PanelHeader } from '~/common/components/ui';
 import ChangeEmailForm from '~/extensions/Auth/components/ChangeEmailForm';
 import ToastRegion from '~/common/components/ToastRegion';
 import type { ToastItem } from '~/common/components/Toast';
@@ -38,7 +39,7 @@ export default function ProfilePage() {
   if (status === 'loading' && !profile) {
     return (
       <div className="flex h-full items-center justify-center">
-        <Spinner size="lg" className="text-blue-500" />
+        <Spinner size="lg" className="text-primary" />
       </div>
     );
   }
@@ -47,37 +48,39 @@ export default function ProfilePage() {
 
   return (
     <>
-      <div className="mx-auto max-w-lg px-4 py-8">
-        <h1 className="mb-8 text-2xl font-bold text-base">{translations['ProfilePage.title']}</h1>
+      <Page>
+        <PageHeader title="Your profile" description="How you appear to the team on Backboard." />
 
-        {/* Avatar section */}
-        <section className="mb-8">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted">
-            {translations['ProfilePage.avatar']}
-          </h2>
-          <AvatarUploader avatarUrl={profile.avatar_url} name={profile.name} />
-        </section>
+        <div className="grid gap-6">
+          <Panel>
+            <PanelHeader title="Profile" hint="Your photo, name and the @handle people mention you with." />
+            <div className="grid gap-6 px-5 py-5">
+              <AvatarUploader avatarUrl={profile.avatar_url} name={profile.name} />
+              <div className="max-w-md">
+                <ProfileForm user={profile} />
+              </div>
+            </div>
+          </Panel>
 
-        {/* Profile form */}
-        <ProfileForm user={profile} />
-
-        {/* Change email section */}
-        <hr className="my-8 border-border" />
-        <section>
-          <ChangeEmailForm
-            currentEmail={displayEmail ?? profile.email}
-            onSuccess={(newEmail) => {
-              setDisplayEmail(newEmail);
-              addToast('Email address updated successfully.');
-            }}
-            onPending={(pendingEmail) => {
-              addToast(
-                `Confirmation email sent to ${pendingEmail}. Click the link to complete the change.`
-              );
-            }}
-          />
-        </section>
-      </div>
+          <Panel>
+            <PanelHeader title="Email address" hint={`You sign in with ${displayEmail ?? profile.email}.`} />
+            <div className="max-w-md px-5 py-5">
+              <ChangeEmailForm
+                currentEmail={displayEmail ?? profile.email}
+                onSuccess={(newEmail) => {
+                  setDisplayEmail(newEmail);
+                  addToast('Email address updated successfully.');
+                }}
+                onPending={(pendingEmail) => {
+                  addToast(
+                    `Confirmation email sent to ${pendingEmail}. Click the link to complete the change.`
+                  );
+                }}
+              />
+            </div>
+          </Panel>
+        </div>
+      </Page>
 
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
     </>

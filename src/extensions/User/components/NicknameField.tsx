@@ -22,24 +22,24 @@ export default function NicknameField({ value, onChange, error }: NicknameFieldP
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-sm font-medium text-subtle">
+      <label className="text-[13px] font-medium text-muted">
         {translations['ProfilePage.nickname']}
       </label>
-      <div className="flex items-center rounded-lg border border-border bg-bg-overlay px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-        <span className="mr-1 text-muted">@</span>
+      <div className="flex h-10 items-center rounded-lg border border-border bg-bg-surface px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+        <span className="mr-0.5 text-subtle">@</span>
         <input
           type="text"
           value={value}
           onChange={handleChange}
           placeholder={translations['ProfilePage.nicknamePlaceholder']}
           maxLength={50}
-          className="flex-1 bg-transparent text-sm text-base outline-none placeholder:text-muted"
+          className="flex-1 bg-transparent text-sm text-base outline-none placeholder:text-subtle"
           aria-label={translations['ProfilePage.nickname']}
           aria-describedby={error ? 'nickname-error' : undefined}
           aria-invalid={!!error}
         />
       </div>
-      <p className="text-xs text-muted">{translations['ProfilePage.nicknameHint']}</p>
+      <p className="text-xs text-subtle">{translations['ProfilePage.nicknameHint']}</p>
       {error && (
         <p id="nickname-error" className="text-sm text-danger" role="alert">
           {error === 'nickname-taken' ? translations['ProfilePage.nicknameTaken'] : error}

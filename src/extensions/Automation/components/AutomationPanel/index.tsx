@@ -79,11 +79,11 @@ const AutomationPanel = ({ boardId, isOpen, activeTab, onClose, onTabChange }: P
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 z-30 bg-black/50" aria-hidden="true" onClick={onClose} />
+      <div className="fixed inset-0 z-30 bg-[#17153b]/20" aria-hidden="true" onClick={onClose} />
 
       {/* Panel */}
       <div
-        className="absolute right-0 top-0 h-full w-96 bg-bg-base border-l border-border flex flex-col shadow-2xl z-40"
+        className="absolute right-0 top-0 z-40 flex h-full w-[420px] max-w-full flex-col border-l border-border bg-bg-surface shadow-[-12px_0_32px_rgba(23,21,59,0.10)]"
         role="dialog"
         aria-modal="true"
         aria-label={translations['automation.panel.title']}
@@ -107,17 +107,15 @@ const AutomationPanel = ({ boardId, isOpen, activeTab, onClose, onTabChange }: P
         </div>
 
         {/* Tab bar */}
-        <div className="flex gap-1 border-b border-border px-4 pt-2 shrink-0">
+        <div className="flex shrink-0 gap-1 border-b border-border px-3">
           {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => {
                 onTabChange(tab.id);
               }}
-              className={`rounded-t px-3 py-2 text-xs font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'border-b-2 border-blue-500 text-blue-400'
-                  : 'text-muted hover:text-subtle'
+              className={`-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                activeTab === tab.id ? 'border-primary text-base' : 'border-transparent text-subtle hover:text-base'
               }`}
               aria-selected={activeTab === tab.id}
               role="tab"

@@ -1,35 +1,19 @@
-// Badge that renders a workspace member's role as a styled label.
+// A workspace member's role as a small label.
 import type { Role } from '../api';
+import { Chip } from '~/common/components/ui';
 
-// [theme-exception] Role badge colours are intentional product semantics; do not replace with design tokens.
-const ROLE_STYLES: Record<Role, string> = {
-  OWNER: 'bg-purple-100 text-purple-800', // [theme-exception]
-  ADMIN: 'bg-blue-100 text-blue-800', // [theme-exception]
-  MEMBER: 'bg-green-100 text-green-800', // [theme-exception]
-  VIEWER: 'bg-bg-overlay text-base', // [theme-exception]
+const ROLE: Record<Role, { label: string; tone: 'blue' | 'violet' | 'green' | 'neutral' }> = {
+  OWNER: { label: 'Owner', tone: 'violet' },
+  ADMIN: { label: 'Admin', tone: 'blue' },
+  MEMBER: { label: 'Member', tone: 'green' },
+  VIEWER: { label: 'Viewer', tone: 'neutral' },
 };
 
-const ROLE_LABELS: Record<Role, string> = {
-  OWNER: 'Owner',
-  ADMIN: 'Admin',
-  MEMBER: 'Member',
-  VIEWER: 'Viewer',
-};
-
-interface RoleBadgeProps {
-  role: Role;
-}
-
-const RoleBadge = ({ role }: RoleBadgeProps) => {
-  const style = ROLE_STYLES[role] ?? 'bg-bg-overlay text-base'; // [theme-exception]
-  const label = ROLE_LABELS[role] ?? role;
-
+const RoleBadge = ({ role }: { role: Role }) => {
+  const r = ROLE[role] ?? { label: role, tone: 'neutral' as const };
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${style}`}
-      data-testid={`role-badge-${role}`}
-    >
-      {label}
+    <span data-testid={`role-badge-${role}`}>
+      <Chip tone={r.tone}>{r.label}</Chip>
     </span>
   );
 };

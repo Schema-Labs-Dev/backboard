@@ -25,12 +25,12 @@ export function wrapInBaseTemplate({
 <head><meta charset="UTF-8" /></head>
 <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1e293b">
   <div style="border-bottom:1px solid #e2e8f0;padding-bottom:16px;margin-bottom:24px">
-    <span style="font-size:20px;font-weight:700;color:#4f46e5">ChimeDeck</span>
+    <span style="font-size:20px;font-weight:700;color:#2747d8">Backboard</span>
   </div>
   ${bodyHtml}
   <div style="border-top:1px solid #e2e8f0;padding-top:16px;margin-top:32px;color:#94a3b8;font-size:13px">
     You received this because you are a member of <strong>${boardName}</strong>.
-    <a href="${PREFERENCES_URL}" style="color:#4f46e5;text-decoration:none">Manage notification preferences</a>
+    <a href="${PREFERENCES_URL}" style="color:#2747d8;text-decoration:none">Manage notification preferences</a>
   </div>
 </body>
 </html>`.trim();

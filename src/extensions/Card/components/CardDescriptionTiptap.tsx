@@ -1529,7 +1529,7 @@ const CardDescriptionTiptap = ({ boardId, cardId, description, onSave, disabled 
 
   return (
     <section aria-label="Description">
-      <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+      <h3 className="text-[13px] font-semibold text-base mb-2">
         Description
       </h3>
       {editing && !disabled ? (
@@ -2044,12 +2044,12 @@ const CardDescriptionTiptap = ({ boardId, cardId, description, onSave, disabled 
               'w-full text-left rounded-lg p-3 min-h-[80px] transition-colors',
               disabled ? 'cursor-default' : 'cursor-text',
               isEmpty
-                ? 'text-muted text-sm italic bg-bg-overlay'
+                ? 'text-subtle text-sm border border-dashed border-border hover:border-border-strong hover:bg-bg-overlay/40'
                 : 'prose dark:prose-invert prose-sm max-w-none text-base break-words [&_a]:break-all',
             ].join(' ')}
             {...(!isEmpty && { dangerouslySetInnerHTML: { __html: previewHtml } })}
           >
-            {isEmpty ? 'Add a more detailed description…' : undefined}
+            {isEmpty ? 'Add a description: context, links, acceptance criteria…' : undefined}
           </button>
         </div>
       )}

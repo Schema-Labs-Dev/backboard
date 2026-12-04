@@ -23,6 +23,8 @@ import { aiEditOrchestratorRouter } from './extensions/aiEditOrchestrator/api/in
 import { sprintGenerationRouter } from './extensions/sprintGeneration/api/index';
 import { asBuiltSyncRouter } from './extensions/asBuiltSync/api/index';
 import { labelRouter } from './extensions/label/api/index';
+import { crmRouter } from './extensions/crm/index';
+import { startCrmSweep } from './extensions/crm/tasks';
 import { handleWsUpgrade, wsHandlers } from './extensions/realtime/api/index';
 import { handlePropagationPing } from './extensions/realtime/api/metrics';
 import { commentRouter } from './extensions/comment/api/index';
@@ -79,6 +81,8 @@ startExpiryJob(() => new Set(rooms.keys()));
 
 // Start automation scheduler (pg LISTEN or Bun Worker fallback depending on config)
 await startAutomationScheduler();
+// CRM: remind owners of overdue tasks, escalate to leads and admins after two days.
+startCrmSweep();
 
 // Serve a static file from the dist/ folder (production SPA assets)
 async function serveStatic(filePath: string): Promise<Response | null> {
@@ -236,6 +240,10 @@ async function router(req: Request): Promise<Response> {
   // before label router to avoid route conflicts.
   const asBuiltSyncResponse = await asBuiltSyncRouter(req, path);
   if (asBuiltSyncResponse) return asBuiltSyncResponse;
+
+  // Backboard CRM (organisations, contacts, activities, pipeline).
+  const crmResponse = await crmRouter(req, path);
+  if (crmResponse) return crmResponse;
 
   const labelResponse = await labelRouter(req, path);
   if (labelResponse) return labelResponse;

@@ -82,6 +82,8 @@ function buildNotificationItem({
     board_id: row.board_id,
     board_title: row.board_title ?? null,
     list_title: row.list_title ?? null,
+    title: row.title ?? null,
+    link: row.link ?? null,
     target_user_id: targetUserId,
     target_user_name: targetUserName,
     comment_content: commentContent,
@@ -143,6 +145,12 @@ export async function handleListNotifications(req: Request): Promise<Response> {
     'card_updated',
     'card_deleted',
     'card_archived',
+    'crm_task_assigned',
+    'crm_task_overdue',
+    'crm_task_escalated',
+    'crm_mention',
+    'crm_org_assigned',
+    'crm_task_reassigned_away',
   ]);
   const typeParam = url.searchParams.get('type') ?? null;
   const typeFilter = typeParam && VALID_TYPES.has(typeParam) ? typeParam : null;
@@ -175,6 +183,9 @@ export async function handleListNotifications(req: Request): Promise<Response> {
       // [why] list_title is persisted at insert time (not resolved from cards.list_id)
       // so historical card_moved notifications show the correct destination list.
       'notifications.list_title',
+      // CRM notices carry their own text and destination.
+      'notifications.title',
+      'notifications.link',
       'source_comment.content as comment_content',
       'source_comment.parent_id as source_comment_parent_id',
       'notifications.read',

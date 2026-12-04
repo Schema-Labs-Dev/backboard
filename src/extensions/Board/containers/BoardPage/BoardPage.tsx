@@ -795,7 +795,7 @@ const BoardPage = () => {
   // ── Dynamic document title ────────────────────────────────────────────────
   // [why] Sets the browser tab title based on context: card > tab > board > app name.
   useEffect(() => {
-    const appName = 'ChimeDeck';
+    const appName = 'Backboard';
     const boardTitle = board?.title;
 
     // Card open via ?card= query param or /c/:cardId route — use cardDetail slice
@@ -999,7 +999,7 @@ const BoardPage = () => {
             connectionState={connectionState}
             pollingActive={pollingActive}
             onTitleSave={handleTitleSave}
-            onOpenAutomation={automationPanel.openPanel}
+            onOpenAutomation={() => automationPanel.openPanel()}
             hasBackground={!!board.background}
             useParentGlass={!!board.background}
             isGuest={isGuest}

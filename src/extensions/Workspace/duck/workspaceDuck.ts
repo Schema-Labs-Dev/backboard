@@ -3,7 +3,7 @@
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '~/store';
 import { createAppAsyncThunk } from '~/utils/redux';
-import { listWorkspaces, createWorkspace, type Workspace } from '../api';
+import { listWorkspaces, createWorkspace, type Workspace, type WorkspaceType } from '../api';
 
 // ---------- State ----------
 
@@ -57,9 +57,9 @@ function isApiError(err: unknown): err is {
 
 export const createWorkspaceThunk = createAppAsyncThunk(
   'workspaceShell/create',
-  async ({ name }: { name: string }, { extra: { api }, rejectWithValue }) => {
+  async ({ name, type }: { name: string; type?: WorkspaceType }, { extra: { api }, rejectWithValue }) => {
     try {
-      const res = await createWorkspace({ api, name });
+      const res = await createWorkspace({ api, name, ...(type ? { type } : {}) });
       return res.data;
     } catch (err) {
       if (isApiError(err)) {
@@ -84,6 +84,11 @@ const workspaceShellSlice = createSlice({
   name: 'workspaceShell',
   initialState,
   reducers: {
+    /** A workspace changed (settings saved): replace it in the list. */
+    workspaceUpdated(state, action: PayloadAction<Workspace>) {
+      const i = state.workspaces.findIndex((w) => w.id === action.payload.id);
+      if (i >= 0) state.workspaces[i] = { ...state.workspaces[i], ...action.payload };
+    },
     setActiveWorkspace(state, action: PayloadAction<string>) {
       state.activeWorkspaceId = action.payload;
     },
@@ -124,7 +129,7 @@ const workspaceShellSlice = createSlice({
   },
 });
 
-export const { setActiveWorkspace } = workspaceShellSlice.actions;
+export const { setActiveWorkspace, workspaceUpdated } = workspaceShellSlice.actions;
 export const workspaceShellReducer = workspaceShellSlice.reducer;
 
 // ---------- Selectors ----------

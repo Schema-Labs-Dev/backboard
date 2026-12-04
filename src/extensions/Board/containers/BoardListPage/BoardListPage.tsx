@@ -3,7 +3,8 @@
 // Sprint 87: reads navigate state to display success toast after board-deletion redirect.
 // Sprint 87 (Iter 4): connects workspace realtime sync to remove boards for all users on delete.
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { boardWorkspaceId } from '../../api';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { StarIcon } from '@heroicons/react/24/solid';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
@@ -18,6 +19,9 @@ import CreateBoardModal from '../../components/CreateBoardModal';
 import ToastRegion from '~/common/components/ToastRegion';
 import type { ToastItem } from '~/common/components/ToastRegion';
 import Button from '~/common/components/Button';
+import { Page, PageHeader } from '~/common/components/ui';
+import { apiClient } from '~/common/api/client';
+import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { boardPath } from '~/common/routing/shortUrls';
 import {
   visibleBoardsSelector,
@@ -41,7 +45,9 @@ const BoardListPage = () => {
   const location = useLocation();
   const { workspaceId } = useParams<{ workspaceId: string }>();
 
-  const boards = useAppSelector(visibleBoardsSelector);
+  const allBoards = useAppSelector(visibleBoardsSelector);
+  // Only this workspace's boards, so a workspace switch never shows the last one's.
+  const boards = allBoards.filter((b) => boardWorkspaceId(b) === workspaceId);
   const showStarredOnly = useAppSelector(showStarredOnlySelector);
   const loading = useAppSelector(fetchBoardsInProgressSelector);
   const error = useAppSelector(fetchBoardsErrorSelector);
@@ -53,6 +59,15 @@ const BoardListPage = () => {
   useWorkspaceSync({ workspaceId: workspaceId ?? '', token: accessToken ?? '' });
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // ⌘K "New …" lands here with ?new=1: open the dialog, then drop the flag.
+  const [newParams, setNewParams] = useSearchParams();
+  useEffect(() => {
+    if (newParams.get('new') === '1') {
+      setShowCreateModal(true);
+      newParams.delete('new');
+      setNewParams(newParams, { replace: true });
+    }
+  }, [newParams, setNewParams]);
   const [filterText, setFilterText] = useState('');
 
   // ── Toast notifications ───────────────────────────────────────────────────
@@ -88,14 +103,18 @@ const BoardListPage = () => {
     if (workspaceId) dispatch(fetchBoardsThunk({ workspaceId }));
   }, [dispatch, workspaceId]);
 
-  const handleCreate = (title: string) => {
+  // Create the board, then its template's columns in order, then open it.
+  const handleCreate = async (title: string, lists: string[] = []) => {
     if (!workspaceId) return;
-    void dispatch(createBoardThunk({ workspaceId, title }))
-      .unwrap()
-      // [why] Ensure server-truth list is refreshed after create.
-      .then(() => dispatch(fetchBoardsThunk({ workspaceId })))
-      .catch(() => undefined);
     setShowCreateModal(false);
+    try {
+      const board = await dispatch(createBoardThunk({ workspaceId, title })).unwrap();
+      for (const listTitle of lists) await apiClient.post(`/boards/${board.id}/lists`, { title: listTitle });
+      navigate(boardPath(board));
+    } catch {
+      // The list refresh below shows whatever did get created.
+    }
+    void dispatch(fetchBoardsThunk({ workspaceId }));
   };
 
   const handleArchive = (boardId: string) => dispatch(archiveBoardThunk({ boardId }));
@@ -116,7 +135,8 @@ const BoardListPage = () => {
     : boards;
 
   const pageContent = (() => {
-    if (loading) return <p className="text-muted">Loading boards…</p>;
+    // What's already loaded stays on screen while a refresh runs.
+    if (loading && !boards.length) return <p className="text-muted">Loading boards…</p>;
     if (error) return <p className="text-danger">Failed to load boards.</p>;
     if (!boards.length) {
       return (
@@ -131,7 +151,7 @@ const BoardListPage = () => {
       return <p className="text-muted">No boards match your search.</p>;
     }
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {filteredBoards.map((board) => (
           <BoardCard
             key={board.id}
@@ -153,58 +173,49 @@ const BoardListPage = () => {
   })();
 
   return (
-    <div className="px-6 py-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-base">{translations['BoardListPage.title']}</h1>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => {
-            setShowCreateModal(true);
-          }}
-        >
-          {translations['Board.createBoard']}
-        </Button>
-      </div>
+    <Page wide>
+      <PageHeader
+        title="Boards"
+        description={`${boards.length} ${boards.length === 1 ? 'board' : 'boards'} for engineering, product and everything else`}
+        actions={
+          <Button variant="primary" size="md" onClick={() => setShowCreateModal(true)} className="gap-1.5">
+            <PlusIcon className="h-4 w-4" aria-hidden="true" />
+            New board
+          </Button>
+        }
+      />
 
-      {/* Search / filter row */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          placeholder={translations['BoardListPage.filterPlaceholder']}
-          value={filterText}
-          onChange={(e) => {
-            setFilterText(e.target.value);
-          }}
-          className="h-8 w-56 rounded border border-border bg-bg-overlay px-3 text-sm text-base placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary"
-          aria-label={translations['BoardListPage.filterAriaLabel']}
-        />
-      </div>
-
-      {/* Filter chips — radio-group style so current state is always explicit */}
-      <div className="mb-4 flex items-center gap-2">
-        <span className="text-xs text-muted">Show:</span>
-        <button
-          onClick={() => showStarredOnly && dispatch(toggleStarredFilter())}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-            !showStarredOnly
-              ? 'border-border bg-bg-overlay text-base'
-              : 'border-border bg-transparent text-muted hover:border-border hover:text-subtle'
-          }`}
-        >
-          All boards
-        </button>
-        <button
-          onClick={() => !showStarredOnly && dispatch(toggleStarredFilter())}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-            showStarredOnly
-              ? 'border-yellow-500 bg-yellow-500/10 text-yellow-400'
-              : 'border-border bg-transparent text-muted hover:border-yellow-500 hover:text-yellow-400'
-          }`}
-        >
-          <StarIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{translations['BoardListPage.starredOnly']}</span>
-        </button>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-[280px]">
+          <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Find a board"
+            value={filterText}
+            onChange={(e) => {
+              setFilterText(e.target.value);
+            }}
+            className="h-9 w-full rounded-lg border border-border bg-bg-surface pl-8 pr-2.5 text-sm text-base outline-none placeholder:text-subtle focus:border-primary"
+            aria-label={translations['BoardListPage.filterAriaLabel']}
+          />
+        </div>
+        <div className="flex rounded-[12px] border border-border bg-bg-surface p-0.5">
+          <button
+            type="button"
+            onClick={() => showStarredOnly && dispatch(toggleStarredFilter())}
+            className={`h-8 rounded-[10px] px-3 text-sm font-medium ${!showStarredOnly ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base'}`}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            onClick={() => !showStarredOnly && dispatch(toggleStarredFilter())}
+            className={`flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-sm font-medium ${showStarredOnly ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base'}`}
+          >
+            <StarIcon className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+            Starred
+          </button>
+        </div>
       </div>
 
       {pageContent}
@@ -217,7 +228,7 @@ const BoardListPage = () => {
         />
       )}
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
-    </div>
+    </Page>
   );
 };
 
