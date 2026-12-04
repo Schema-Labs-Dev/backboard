@@ -75,7 +75,7 @@ export default function SignupForm({ onSubmit, isLoading, apiError }: SignupForm
       <div className="flex flex-col gap-4">
         {/* Name */}
         <div className="flex flex-col gap-1">
-          <label htmlFor="signup-name" className="text-sm font-medium text-subtle">
+          <label htmlFor="signup-name" className="text-[13px] font-medium text-muted">
             {translations.fields.name}
           </label>
           <input
@@ -90,14 +90,14 @@ export default function SignupForm({ onSubmit, isLoading, apiError }: SignupForm
               setErrors((prev) => ({ ...prev, name: validateName(name) }));
             }}
             placeholder={translations['signupForm.namePlaceholder']}
-            className={`w-full bg-bg-overlay border ${errors.name ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary`}
+            className={`w-full bg-bg-surface border ${errors.name ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle h-11 rounded-[12px] px-3.5 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10`}
           />
           {errors.name && <p className="text-danger text-sm">{errors.name}</p>}
         </div>
 
         {/* Email */}
         <div className="flex flex-col gap-1">
-          <label htmlFor="signup-email" className="text-sm font-medium text-subtle">
+          <label htmlFor="signup-email" className="text-[13px] font-medium text-muted">
             {translations.fields.email}
           </label>
           <input
@@ -112,7 +112,7 @@ export default function SignupForm({ onSubmit, isLoading, apiError }: SignupForm
               setErrors((prev) => ({ ...prev, email: validateEmail(email) }));
             }}
             placeholder={translations['signupForm.emailPlaceholder']}
-            className={`w-full bg-bg-overlay border ${errors.email ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary`}
+            className={`w-full bg-bg-surface border ${errors.email ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle h-11 rounded-[12px] px-3.5 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10`}
           />
           {errors.email && <p className="text-danger text-sm">{errors.email}</p>}
         </div>

@@ -15,7 +15,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="flex flex-col gap-1">
         {label && (
-          <label htmlFor={id} className="text-sm font-medium text-subtle">
+          <label htmlFor={id} className="text-[13px] font-medium text-muted">
             {label}
           </label>
         )}
@@ -24,7 +24,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             ref={ref}
             id={id}
             type={visible ? 'text' : 'password'}
-            className={`w-full bg-bg-overlay border border-border text-base placeholder:text-subtle rounded-lg px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-primary ${error ? 'border-danger focus:ring-danger' : ''} ${className ?? ''}`}
+            className={`w-full bg-bg-surface border border-border text-base placeholder:text-subtle h-11 rounded-[12px] px-3.5 pr-10 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 ${error ? 'border-danger focus:ring-danger' : ''} ${className ?? ''}`}
             {...props}
           />
           <button

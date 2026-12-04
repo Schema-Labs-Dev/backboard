@@ -12,7 +12,7 @@ export default function OAuthButton({ icon, label, ...props }: OAuthButtonProps)
   return (
     <button
       type="button"
-      className="w-full flex items-center gap-3 bg-bg-overlay hover:bg-bg-sunken border border-border text-base rounded-lg px-4 py-2.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="w-full flex items-center gap-3 bg-bg-overlay hover:bg-bg-sunken border border-border text-base h-11 rounded-[12px] px-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       {...props}
     >
       <span className="shrink-0">{icon}</span>

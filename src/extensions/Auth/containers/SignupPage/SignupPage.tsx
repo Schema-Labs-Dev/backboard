@@ -1,14 +1,9 @@
 import { useEffect } from 'react';
-import { Logo } from '~/common/components/Logo';
+import AuthShell from '../../components/AuthShell';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
-import {
-  signupThunk,
-  selectAuthStatus,
-  selectAuthError,
-  selectPendingEmail,
-} from '../../duck/authDuck';
+import { signupThunk, selectAuthStatus, selectAuthError, selectPendingEmail } from '../../duck/authDuck';
 import SignupForm from '../../components/SignupForm';
 import VerificationPending from '../../components/VerificationPending';
 import translations from '../../translations/en.json';
@@ -34,38 +29,26 @@ export default function SignupPage() {
   // Show verification pending screen after signup when email verification is required
   if (status === 'pending-verification' && pendingEmail) {
     return (
-      <main className="min-h-screen bg-bg-base flex items-center justify-center px-4">
-        <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8">
-          <div className="flex items-center gap-2 mb-8">
-            <Logo />
-          </div>
-          <h1 className="text-2xl font-bold text-base mb-4">{translations.verifyEmail.title}</h1>
-          <VerificationPending email={pendingEmail} />
-        </div>
-      </main>
+      <AuthShell>
+        <h1 className="text-2xl font-bold text-base mb-4">{translations.verifyEmail.title}</h1>
+        <VerificationPending email={pendingEmail} />
+      </AuthShell>
     );
   }
 
   return (
-    <main className="min-h-screen bg-bg-base flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-bg-surface border border-border rounded-2xl shadow-2xl p-8">
-        {/* Logo */}
-        <div className="flex items-center gap-2 mb-8">
-          <Logo />
-        </div>
+    <AuthShell>
+      <h1 className="mb-1.5 text-[28px] font-semibold tracking-[-0.02em] text-base">{translations.signup.title}</h1>
+      <p className="text-subtle text-sm mb-6">{translations.signup.subtitle}</p>
 
-        <h1 className="text-2xl font-bold text-base mb-1">{translations.signup.title}</h1>
-        <p className="text-subtle text-sm mb-6">{translations.signup.subtitle}</p>
+      <SignupForm onSubmit={handleSubmit} isLoading={status === 'loading'} apiError={apiError} />
 
-        <SignupForm onSubmit={handleSubmit} isLoading={status === 'loading'} apiError={apiError} />
-
-        <p className="text-muted text-sm text-center mt-6">
-          {translations.signup.haveAccount}{' '}
-          <Link to="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
-            {translations.signup.signIn}
-          </Link>
-        </p>
-      </div>
-    </main>
+      <p className="text-muted text-sm text-center mt-6">
+        {translations.signup.haveAccount}{' '}
+        <Link to="/login" className="text-primary hover:underline font-medium">
+          {translations.signup.signIn}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

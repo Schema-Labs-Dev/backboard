@@ -36,13 +36,13 @@
   },
   "login": {
     "title": "Welcome back",
-    "subtitle": "Sign in to your account",
+    "subtitle": "Sign in with your @evoke.black account.",
     "noAccount": "Don't have an account?",
     "signUp": "Sign up"
   },
   "signup": {
     "title": "Create an account",
-    "subtitle": "Join your team on Kanban",
+    "subtitle": "Use your @evoke.black email to join the team.",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in"
   },
@@ -91,12 +91,12 @@
   },
   "signupForm.ariaLabel": "Sign up form",
   "signupForm.namePlaceholder": "Jane Smith",
-  "signupForm.emailPlaceholder": "you@example.com",
+  "signupForm.emailPlaceholder": "you@evoke.black",
   "signupForm.passwordPlaceholder": "Min. 8 characters",
   "signupForm.confirmPasswordPlaceholder": "Repeat your password",
   "loginForm.ariaLabel": "Sign in form",
-  "loginForm.emailPlaceholder": "you@example.com",
+  "loginForm.emailPlaceholder": "you@evoke.black",
   "loginForm.passwordPlaceholder": "••••••••",
-  "forgotPassword.emailPlaceholder": "you@example.com",
+  "forgotPassword.emailPlaceholder": "you@evoke.black",
   "alert.dismissAria": "Dismiss"
 }

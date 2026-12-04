@@ -43,6 +43,18 @@ function buildToastMessage(notification: Notification): string {
       return `${actor} assigned you to ${card}.`;
     case 'checklist_item_assigned':
       return `${actor} assigned you to a checklist item.`;
+    case 'crm_task_assigned':
+      return `${actor} gave you ${notification.title ?? 'a task'}.`;
+    case 'crm_task_reassigned_away':
+      return `${actor} took over ${notification.title ?? 'a task'} from you.`;
+    case 'crm_task_overdue':
+      return `${notification.title ?? 'A task of yours is overdue'}.`;
+    case 'crm_task_escalated':
+      return `${notification.title ?? 'A task is more than 2 days late'}.`;
+    case 'crm_mention':
+      return `${actor} mentioned you ${notification.title ?? ''}`.trim();
+    case 'crm_org_assigned':
+      return `${actor} put you on ${notification.title ?? 'an organisation'}.`;
     default:
       return `${actor} sent a new notification.`;
   }
@@ -53,6 +65,8 @@ function buildPopupCardNavigationUrl(notification: Notification): string | null 
     board_short_id?: string | null;
     card_short_id?: string | null;
   };
+  // CRM notices carry their own in-app link.
+  if (!notification.card_id && notification.link?.startsWith('/')) return notification.link;
   if (!notification.board_id || !notification.card_id) return null;
 
   const params = new URLSearchParams();

@@ -23,7 +23,7 @@ export default function ResendVerificationButton() {
     <button
       onClick={handleClick}
       disabled={status === 'loading'}
-      className="text-indigo-400 hover:text-indigo-300 disabled:opacity-50 text-sm underline"
+      className="text-primary hover:underline disabled:opacity-50 text-sm underline"
     >
       {status === 'loading' ? 'Sending…' : translations.verifyEmail.resend}
     </button>

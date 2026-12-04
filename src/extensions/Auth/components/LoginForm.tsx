@@ -57,7 +57,7 @@ export default function LoginForm({ onSubmit, isLoading, apiError }: LoginFormPr
       <div className="flex flex-col gap-4">
         {/* Email */}
         <div className="flex flex-col gap-1">
-          <label htmlFor="login-email" className="text-sm font-medium text-subtle">
+          <label htmlFor="login-email" className="text-[13px] font-medium text-muted">
             {translations.fields.email}
           </label>
           <input
@@ -72,7 +72,7 @@ export default function LoginForm({ onSubmit, isLoading, apiError }: LoginFormPr
               setErrors((prev) => ({ ...prev, email: validateEmail(email) }));
             }}
             placeholder={translations['loginForm.emailPlaceholder']}
-            className={`w-full bg-bg-overlay border ${errors.email ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary`}
+            className={`w-full bg-bg-surface border ${errors.email ? 'border-danger' : 'border-border'} text-base placeholder:text-subtle h-11 rounded-[12px] px-3.5 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10`}
           />
           {errors.email && <p className="text-danger text-sm">{errors.email}</p>}
         </div>
