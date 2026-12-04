@@ -9,6 +9,8 @@ import { ensureStages, guard, people } from './common';
 
 const LOGGED = ['call', 'whatsapp', 'email', 'meeting', 'visit', 'note'];
 
+const ms = (v: string | Date) => new Date(v).getTime();
+
 export type Health = { flags: ('no_lead' | 'no_next_step' | 'stale' | 'overdue')[]; lastTouchAt: string | null; nextTaskAt: string | null; openTasks: number; overdueTasks: number; daysInStage: number | null };
 
 /** Health for the given organisations (all in one workspace). */
@@ -86,11 +88,12 @@ export async function team(req: Request, workspaceId: string): Promise<Response>
 
   const rows = members.map((m: { user_id: string; role: string }) => {
     const mine = openTasks.filter((t: { assignee_id: string }) => t.assignee_id === m.user_id);
-    const late = mine.filter((t: { due_at: string | null }) => t.due_at && t.due_at < now.toISOString()).length;
-    const dueSoon = mine.filter((t: { due_at: string | null }) => t.due_at && t.due_at >= now.toISOString() && t.due_at <= weekAhead).length;
+    // Postgres hands back Dates, not strings: compare times, never Date against ISO text.
+    const late = mine.filter((t: { due_at: string | Date | null }) => t.due_at && ms(t.due_at) < now.getTime()).length;
+    const dueSoon = mine.filter((t: { due_at: string | Date | null }) => t.due_at && ms(t.due_at) >= now.getTime() && ms(t.due_at) <= ms(weekAhead)).length;
     const done = doneRecent.filter((t: { assignee_id: string }) => t.assignee_id === m.user_id);
     const withDue = done.filter((t: { due_at: string | null }) => t.due_at);
-    const onTime = withDue.filter((t: { due_at: string; completed_at: string }) => t.completed_at <= t.due_at).length;
+    const onTime = withDue.filter((t: { due_at: string | Date; completed_at: string | Date }) => ms(t.completed_at) <= ms(t.due_at)).length;
     const ledOrgs = orgs.filter((o: { id: string }) => leadOf.get(o.id) === m.user_id);
     const stale = ledOrgs.filter((o: { id: string }) => health.get(o.id)?.flags.includes('stale')).length;
     const noNext = ledOrgs.filter((o: { id: string }) => health.get(o.id)?.flags.includes('no_next_step')).length;
@@ -103,7 +106,7 @@ export async function team(req: Request, workspaceId: string): Promise<Response>
       openTasks: mine.length,
       overdue: late,
       dueThisWeek: dueSoon,
-      doneLast7: done.filter((t: { completed_at: string }) => t.completed_at >= weekAgo).length,
+      doneLast7: done.filter((t: { completed_at: string | Date }) => ms(t.completed_at) >= ms(weekAgo)).length,
       onTimeRate: withDue.length ? Math.round((onTime / withDue.length) * 100) : null,
       loggedLast7: Number(l?.n ?? 0),
       lastLoggedAt: le?.last ?? null,
