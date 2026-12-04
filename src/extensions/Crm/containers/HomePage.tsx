@@ -1,10 +1,13 @@
 // Home: what needs me today, what needs the team's attention, how the
 // pipeline stands, and where everyone's work lives. Quick actions up top.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { apiClient } from '~/common/api/client';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRightIcon,
+  BeakerIcon,
   BuildingStorefrontIcon,
+  UserIcon,
   CalendarDaysIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
@@ -166,7 +169,7 @@ export default function HomePage() {
               : today.length
                 ? `${today.length} ${today.length === 1 ? 'thing' : 'things'} due today.`
                 : 'Nothing overdue. A good day to move something forward.'
-            : `${ws?.name ?? 'This workspace'}: ${boards.length} ${boards.length === 1 ? 'board' : 'boards'}.`}
+            : `${ws?.name ?? 'This workspace'}: what's on you, what's due and how every board is moving.`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -181,9 +184,7 @@ export default function HomePage() {
     return (
       <div className="mx-auto w-full max-w-[1280px] px-6 py-8">
         {header}
-        <Section title="Boards" hint="Starred first" action={<More to={`/workspaces/${workspaceId}/boards`} />}>
-          <BoardsGrid workspaceId={workspaceId} boards={boards} />
-        </Section>
+        <WorkspaceOverview workspaceId={workspaceId} />
       </div>
     );
   }
@@ -298,5 +299,250 @@ export default function HomePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// ── Overview for every workspace without the CRM ────────────────────────────
+
+type OvCard = { id: string; shortId: string | null; title: string; dueAt: string | null; list: string; board: { id: string; title: string; shortId: string | null } | null; memberIds: string[]; late?: boolean };
+type Overview = {
+  modules: Record<string, boolean>;
+  totals: { open: number; mine: number; overdue: number; dueSoon: number; finishedThisWeek: number; createdThisWeek: number };
+  mine: OvCard[];
+  dueSoon: OvCard[];
+  boards: { id: string; shortId: string | null; title: string; cards: number; done: number; overdue: number; lists: { title: string; count: number; done: boolean }[] }[];
+  people: { id: string; name: string; avatarUrl: string | null; role: string; open: number; overdue: number; finished: number }[];
+  activity: { id: string; action: string; at: string; actor: string; card: string | null; cardId: string | null; board: string | null; boardShortId: string | null; toList: string | null }[];
+  qa: { status: string; count: number }[] | null;
+  latestBuild: { slug: string; app: string; version: string; build_number: string; status: string; platform: string | null; caseCount: number; results: Record<string, number> } | null;
+};
+
+const cardHref = (c: { id: string; board: { id: string; shortId: string | null } | null }) => (c.board ? `/b/${c.board.shortId ?? c.board.id}?card=${c.id}` : '#');
+const dueLabel = (iso: string | null) => {
+  if (!iso) return '';
+  const days = Math.floor((startOfDay(new Date(iso)) - startOfDay()) / 864e5);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  if (days < 0) return `${-days} days late`;
+  if (days < 7) return new Date(iso).toLocaleDateString(undefined, { weekday: 'short' });
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
+const ACTION: Record<string, string> = {
+  card_created: 'added',
+  card_moved: 'moved',
+  comment_added: 'commented on',
+  card_member_assigned: 'assigned someone to',
+  card_archived: 'archived',
+  attachment_added: 'attached a file to',
+  'card.due_date.set': 'set a date on',
+};
+const LIST_TONES = ['#c7d0f8', '#9fb0f3', '#7a8ff0', '#5b74ea', '#3e5bdf'];
+
+function CardRows({ cards, empty }: { cards: OvCard[]; empty: string }) {
+  if (!cards.length) return <p className="px-5 pb-5 pt-1 text-sm text-subtle">{empty}</p>;
+  return (
+    <ul className="divide-y divide-border pb-1">
+      {cards.map((c) => (
+        <li key={c.id}>
+          <Link to={cardHref(c)} className="flex items-center gap-3 px-5 py-2.5 hover:bg-bg-overlay/40">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-base">{c.title}</span>
+              <span className="block truncate text-xs text-subtle">
+                {c.board?.title} · {c.list}
+              </span>
+            </span>
+            {c.dueAt ? <span className={cn('shrink-0 text-xs font-medium', c.late ? 'text-danger' : 'text-subtle')}>{dueLabel(c.dueAt)}</span> : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
+  const [data, setData] = useState<Overview | null>(null);
+  useEffect(() => {
+    let live = true;
+    setData(null);
+    // The client's interceptor already returns the response body ({ data }).
+    (apiClient.get(`/workspaces/${workspaceId}/overview`) as unknown as Promise<{ data: Overview }>)
+      .then((body) => {
+        if (live) setData(body.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [workspaceId]);
+
+  if (!data) {
+    return (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-[132px] animate-pulse rounded-2xl border border-border bg-bg-surface" />
+        ))}
+      </div>
+    );
+  }
+  const t = data.totals;
+  const boardsHref = `/workspaces/${workspaceId}/boards`;
+  const b = data.latestBuild;
+  const ran = b ? (b.results['pass'] ?? 0) + (b.results['fail'] ?? 0) + (b.results['blocked'] ?? 0) : 0;
+  const peopleWithWork = data.people.filter((p) => p.open || p.finished);
+
+  return (
+    <>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile icon={UserIcon} label="On you" value={t.mine} hint={t.mine ? 'Open cards you are on' : 'Nothing assigned to you'} tone="blue" to={boardsHref} />
+        <Tile icon={CalendarDaysIcon} label="Due this week" value={t.dueSoon} hint={`${t.open} open cards in all`} tone="amber" to={boardsHref} />
+        <Tile icon={ExclamationTriangleIcon} label="Overdue" value={t.overdue} hint={t.overdue ? 'Past their due date' : 'Nothing late'} tone="red" to={boardsHref} />
+        <Tile icon={CheckCircleIcon} label="Finished this week" value={t.finishedThisWeek} hint={`${t.createdThisWeek} added this week`} tone="green" to={boardsHref} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          {data.mine.length ? (
+            <Section title="On you" hint="Your open cards, soonest first">
+              <CardRows cards={data.mine} empty="" />
+            </Section>
+          ) : null}
+          <Section title="Coming up" hint="Late first, then the next 7 days">
+            <CardRows cards={data.dueSoon} empty="Nothing due in the next week." />
+          </Section>
+          <Section title="Boards" hint="Cards in each list, left to right" action={<More to={boardsHref} />}>
+            {data.boards.length ? (
+              <ul className="divide-y divide-border pb-1">
+                {data.boards.map((bd) => {
+                  const pct = bd.cards ? Math.round((bd.done / bd.cards) * 100) : 0;
+                  const open = bd.lists.filter((l) => !l.done);
+                  return (
+                    <li key={bd.id}>
+                      <Link to={`/b/${bd.shortId ?? bd.id}`} className="block px-5 py-3 hover:bg-bg-overlay/40">
+                        <div className="flex items-center gap-3">
+                          <span className="h-8 w-8 shrink-0 rounded-[9px]" style={{ background: boardTone(bd.title) }} aria-hidden />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-base">{bd.title}</span>
+                            <span className="block text-xs text-subtle">
+                              {bd.cards} cards · {pct}% finished{bd.overdue ? <span className="text-danger"> · {bd.overdue} late</span> : null}
+                            </span>
+                          </span>
+                        </div>
+                        {bd.cards ? (
+                          <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-bg-sunken">
+                            {bd.lists.map((l, i) =>
+                              l.count ? (
+                                <span
+                                  key={`${l.title}-${i}`}
+                                  title={`${l.title}: ${l.count}`}
+                                  style={{ width: `${(l.count / bd.cards) * 100}%`, background: l.done ? 'var(--color-success)' : LIST_TONES[Math.min(open.indexOf(l), LIST_TONES.length - 1)] }}
+                                />
+                              ) : null
+                            )}
+                          </div>
+                        ) : null}
+                        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-subtle">
+                          {bd.lists.map((l, i) => (
+                            <span key={`${l.title}-${i}`}>
+                              {l.title} <b className="font-semibold text-muted">{l.count}</b>
+                            </span>
+                          ))}
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <BoardsGrid workspaceId={workspaceId} boards={[]} />
+            )}
+          </Section>
+        </div>
+
+        <div className="space-y-6">
+          {b ? (
+            <Section title="Latest build in QA" action={<More to={`/workspaces/${workspaceId}/qa`} label="All builds" />}>
+              <Link to={`/workspaces/${workspaceId}/qa/b/${b.slug}`} className="block px-5 pb-5 pt-1">
+                <div className="flex items-center gap-2">
+                  <BeakerIcon className="h-4 w-4 text-subtle" />
+                  <span className="text-sm font-semibold text-base">
+                    {b.app} {b.version} <span className="font-medium text-subtle">({b.build_number})</span>
+                  </span>
+                </div>
+                <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-bg-sunken">
+                  {(['pass', 'fail', 'blocked'] as const).map((k) =>
+                    b.results[k] ? <span key={k} style={{ width: `${(b.results[k]! / Math.max(b.caseCount, ran, 1)) * 100}%`, background: k === 'pass' ? 'var(--color-success)' : k === 'fail' ? 'var(--color-danger)' : 'var(--color-warning)' }} /> : null
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-subtle">
+                  <b className="text-success">{b.results['pass'] ?? 0}</b> passed · <b className="text-danger">{b.results['fail'] ?? 0}</b> failed · <b className="text-warning">{b.results['blocked'] ?? 0}</b> blocked · {b.caseCount} cases
+                </p>
+                {data.qa?.length ? (
+                  <p className="mt-3 flex flex-wrap gap-1.5">
+                    {data.qa.map((q) => (
+                      <span key={q.status} className="rounded-md bg-bg-overlay px-2 py-0.5 text-[11px] text-muted">
+                        {{ testing: 'In QA', needs_fixes: 'Needs fixes', passed: 'Passed', released: 'Released' }[q.status] ?? q.status} {q.count}
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
+              </Link>
+            </Section>
+          ) : null}
+
+          <Section title="Who's on what" hint="Open cards per person; finished in the last 7 days">
+            {peopleWithWork.length ? (
+              <ul className="space-y-0.5 px-3 pb-3">
+                {peopleWithWork.slice(0, 8).map((p) => (
+                  <li key={p.id} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <Avatar name={p.name} src={p.avatarUrl} size={26} />
+                    <span className="min-w-0 flex-1 truncate text-sm text-base">{p.name}</span>
+                    <span className="text-xs tabular-nums text-subtle">
+                      <b className="font-semibold text-base">{p.open}</b> open
+                      {p.overdue ? <span className="text-danger"> · {p.overdue} late</span> : null}
+                      {p.finished ? <span> · {p.finished} done</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 pb-5 pt-1 text-sm text-subtle">Nobody is on a card yet. Add people to cards to see who carries what.</p>
+            )}
+          </Section>
+
+          <Section title="Recent activity">
+            {data.activity.length ? (
+              <ul className="space-y-3 px-5 pb-5 pt-1">
+                {data.activity.slice(0, 8).map((a) => (
+                  <li key={a.id} className="flex gap-2.5 text-[13px] leading-snug">
+                    <Avatar name={a.actor} size={22} />
+                    <span className="min-w-0 flex-1 text-muted">
+                      <b className="font-semibold text-base">{a.actor}</b> {ACTION[a.action] ?? 'updated'}{' '}
+                      {a.card ? (
+                        a.cardId && a.boardShortId ? (
+                          <Link to={`/b/${a.boardShortId}?card=${a.cardId}`} className="font-medium text-base hover:underline">
+                            {a.card}
+                          </Link>
+                        ) : (
+                          <span className="font-medium text-base">{a.card}</span>
+                        )
+                      ) : (
+                        'a card'
+                      )}
+                      {a.action === 'card_moved' && a.toList ? ` to ${a.toList}` : ''}
+                      <span className="block text-xs text-subtle">
+                        {a.board} · {timeAgo(a.at)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 pb-5 pt-1 text-sm text-subtle">Nothing yet.</p>
+            )}
+          </Section>
+        </div>
+      </div>
+    </>
   );
 }

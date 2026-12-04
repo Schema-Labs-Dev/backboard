@@ -3,6 +3,7 @@ import { handleCreateWorkspace } from './create';
 import { handleListWorkspaces, handleGetWorkspace } from './get';
 import { handleUpdateWorkspace } from './update';
 import { handleDeleteWorkspace } from './delete';
+import { handleWorkspaceOverview } from './overview';
 import { handleCreateInvite } from './invite/create';
 import { handleInspectInvite } from './invite/inspect';
 import { handleAcceptInvite } from './invite/accept';
@@ -28,6 +29,11 @@ export async function workspaceRouter(req: Request, pathname: string): Promise<R
   if (workspaceMatch) {
     const workspaceId = workspaceMatch[1] as string;
     const sub = workspaceMatch[2] ?? '';
+
+    // GET /api/v1/workspaces/:id/overview
+    if (sub === '/overview' && req.method === 'GET') {
+      return handleWorkspaceOverview(req, workspaceId);
+    }
 
     // GET /api/v1/workspaces/:id
     if (sub === '' && req.method === 'GET') {
