@@ -1,28 +1,14 @@
-// VisibilitySelector — radio group for selecting board visibility level.
+// VisibilitySelector — who can open this board.
+import { CheckCircleIcon } from '@heroicons/react/20/solid';
+import { GlobeAltIcon, LockClosedIcon, UsersIcon } from '@heroicons/react/24/outline';
+import type { ComponentType, SVGProps } from 'react';
+
 export type BoardVisibility = 'PUBLIC' | 'PRIVATE' | 'WORKSPACE';
 
-interface Option {
-  value: BoardVisibility;
-  label: string;
-  description: string;
-}
-
-const OPTIONS: Option[] = [
-  {
-    value: 'PRIVATE',
-    label: 'Private',
-    description: 'Only workspace members can access',
-  },
-  {
-    value: 'WORKSPACE',
-    label: 'Workspace',
-    description: 'All workspace members can access',
-  },
-  {
-    value: 'PUBLIC',
-    label: 'Public',
-    description: 'Anyone can view without signing in',
-  },
+const OPTIONS: { value: BoardVisibility; label: string; description: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+  { value: 'WORKSPACE', label: 'Workspace', description: 'Everyone in this workspace', icon: UsersIcon },
+  { value: 'PRIVATE', label: 'Private', description: 'Only people added to the board, and workspace admins', icon: LockClosedIcon },
+  { value: 'PUBLIC', label: 'Public', description: 'Anyone with the link can view, without signing in', icon: GlobeAltIcon },
 ];
 
 interface Props {
@@ -31,34 +17,35 @@ interface Props {
   disabled?: boolean;
 }
 
-const VisibilitySelector = ({ value, onChange, disabled = false }: Props) => {
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-muted uppercase tracking-wide">Visibility</p>
-      {OPTIONS.map((opt) => (
-        <label
+const VisibilitySelector = ({ value, onChange, disabled = false }: Props) => (
+  <div className="space-y-1.5" role="radiogroup" aria-label="Visibility">
+    {OPTIONS.map((opt) => {
+      const on = value === opt.value;
+      const Icon = opt.icon;
+      return (
+        <button
           key={opt.value}
-          className={`flex items-start gap-2 cursor-pointer ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          type="button"
+          role="radio"
+          aria-checked={on}
+          disabled={disabled}
+          onClick={() => {
+            if (!on) onChange(opt.value);
+          }}
+          className={`relative flex w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${
+            on ? 'border-primary/40 bg-bg-overlay' : 'border-border hover:bg-bg-overlay'
+          }`}
         >
-          <input
-            type="radio"
-            name="board-visibility"
-            value={opt.value}
-            checked={value === opt.value}
-            onChange={() => {
-              if (!disabled) onChange(opt.value);
-            }}
-            disabled={disabled}
-            className="mt-0.5 accent-blue-500"
-          />
-          <div>
-            <p className="text-sm text-subtle">{opt.label}</p>
-            <p className="text-xs text-muted">{opt.description}</p>
-          </div>
-        </label>
-      ))}
-    </div>
-  );
-};
+          <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${on ? 'text-primary' : 'text-subtle'}`} aria-hidden="true" />
+          <span className="min-w-0 flex-1 pr-5">
+            <span className="block text-sm font-medium text-base">{opt.label}</span>
+            <span className="block text-xs text-subtle">{opt.description}</span>
+          </span>
+          {on ? <CheckCircleIcon className="absolute right-2.5 top-2.5 h-4 w-4 text-primary" aria-hidden="true" /> : null}
+        </button>
+      );
+    })}
+  </div>
+);
 
 export default VisibilitySelector;

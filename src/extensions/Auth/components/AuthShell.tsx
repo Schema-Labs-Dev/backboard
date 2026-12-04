@@ -16,8 +16,19 @@ export default function AuthShell({ children, center }: { children: ReactNode; c
     <main className="grid min-h-screen bg-bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <aside className="relative hidden overflow-hidden bg-[#17153b] p-12 text-white lg:flex lg:flex-col">
         {/* [theme-exception] the brand panel is ink in both themes */}
-        <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-[#2747d8]/40 blur-[120px]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -left-32 h-[440px] w-[440px] rounded-full bg-[#4f68f2]/25 blur-[120px]" />
+        {/* The grain photo the admin dashboard uses, mirrored so its dark corner sits
+            under the text; the navy underneath keeps it on-brand if it's slow. */}
+        <img
+          src="https://images.unsplash.com/photo-1635776062127-d379bfcba9f8?w=1600&q=80&auto=format&fit=crop"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-x-[-1] object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'linear-gradient(100deg, rgba(12,10,32,0.88) 0%, rgba(12,10,32,0.62) 45%, rgba(12,10,32,0.18) 100%)' }}
+        />
         <img src="/brand/backboard-logo-white.svg" alt="Backboard" className="relative h-7 w-auto self-start" />
         <div className="relative mt-auto max-w-md">
           <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white/60">Evoke's workplace</p>

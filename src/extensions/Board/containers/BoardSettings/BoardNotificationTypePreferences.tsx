@@ -151,9 +151,9 @@ const BoardNotificationTypePreferences = ({
         className={`w-full text-xs text-subtle ${disabledByBoardNotifications ? 'opacity-50' : ''}`}
       >
         <thead>
-          <tr className="text-muted uppercase tracking-wide">
+          <tr className="text-subtle">
             <th className="pb-2 text-left font-medium">Notification</th>
-            <th className="pb-2 text-center font-medium w-16">In-App</th>
+            <th className="pb-2 text-center font-medium w-16">In app</th>
             {emailEnabled && <th className="pb-2 text-center font-medium w-16">Email</th>}
           </tr>
         </thead>
@@ -167,7 +167,7 @@ const BoardNotificationTypePreferences = ({
 
             return (
               <tr key={type}>
-                <td className="py-2 text-subtle">{NOTIFICATION_TYPE_LABELS[type]}</td>
+                <td className="py-2 text-base">{NOTIFICATION_TYPE_LABELS[type]}</td>
                 <td className="py-2 text-center">
                   <ToggleSwitch
                     enabled={inAppChecked}

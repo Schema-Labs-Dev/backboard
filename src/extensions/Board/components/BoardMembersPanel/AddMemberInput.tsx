@@ -73,9 +73,9 @@ const AddMemberInput = ({ candidates, onAdd, onFocusInput }: Props) => {
               setOpen(true);
               onFocusInput?.();
             }}
-            placeholder="Search workspace members…"
+            placeholder="Add people from the workspace…"
             disabled={adding}
-            className="w-full rounded border border-border bg-bg-overlay px-3 py-1.5 text-sm text-base placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+            className="h-9 w-full rounded-lg border border-border bg-bg-surface pl-3 pr-24 text-sm text-base placeholder:text-subtle focus:border-primary focus:outline-none disabled:opacity-50"
             aria-label="Search workspace members to add"
             aria-autocomplete="list"
             aria-expanded={open}
@@ -84,7 +84,7 @@ const AddMemberInput = ({ candidates, onAdd, onFocusInput }: Props) => {
             <ul
               role="listbox"
               aria-label="Matching workspace members"
-              className="absolute left-0 right-0 top-full z-40 mt-1 max-h-48 overflow-y-auto rounded border border-border bg-bg-surface shadow-xl"
+              className="absolute left-0 right-0 top-full z-40 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-bg-surface py-1 shadow-lg"
             >
               {filtered.map((m) => (
                 <li key={m.userId}>
@@ -93,17 +93,17 @@ const AddMemberInput = ({ candidates, onAdd, onFocusInput }: Props) => {
                     role="option"
                     aria-selected={false}
                     onClick={() => handleSelect(m)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-subtle hover:bg-bg-overlay"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-base hover:bg-bg-overlay"
                   >
                     <span className="font-medium">{m.name ?? m.email}</span>
-                    {m.name && <span className="text-xs text-muted">{m.email}</span>}
+                    {m.name && <span className="truncate text-xs text-subtle">{m.email}</span>}
                   </button>
                 </li>
               ))}
             </ul>
           )}
           {open && query.trim() && filtered.length === 0 && (
-            <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded border border-border bg-bg-surface px-3 py-2 text-sm text-muted shadow-xl">
+            <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded-lg border border-border bg-bg-surface px-3 py-2 text-sm text-subtle shadow-lg">
               No matching members
             </div>
           )}
@@ -114,7 +114,7 @@ const AddMemberInput = ({ candidates, onAdd, onFocusInput }: Props) => {
           onChange={(e) => {
             setSelectedRole(e.target.value as BoardMemberRole);
           }}
-          className="rounded border border-border bg-bg-surface px-2 py-1.5 text-xs text-subtle focus:outline-none focus:ring-2 focus:ring-primary"
+          className="absolute right-1 top-1/2 h-7 -translate-y-1/2 cursor-pointer rounded-md border-0 bg-transparent pl-2 pr-7 text-xs font-medium text-subtle hover:bg-bg-overlay focus:outline-none"
           aria-label="Role for new board member"
         >
           {BOARD_ROLES.map((r) => (

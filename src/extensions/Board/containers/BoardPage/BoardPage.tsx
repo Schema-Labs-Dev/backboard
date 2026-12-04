@@ -89,7 +89,7 @@ import HealthCheckTab from '~/extensions/HealthCheck/containers/HealthCheckTab/H
 import { HEALTH_CHECK_ENABLED } from '~/extensions/HealthCheck/config/healthCheckConfig';
 import { BOARD_CHAT_ENABLED } from '~/extensions/Board/config/boardChatConfig';
 import { BoardChatDrawer } from '~/extensions/BoardChat';
-import { boardPath, cardPath } from '~/common/routing/shortUrls';
+import { boardPath, cardPath, getBoardRouteId } from '~/common/routing/shortUrls';
 import SpecsWorkspacePage from '~/extensions/DeveloperDocs/containers/SpecsWorkspacePage/SpecsWorkspacePage';
 import { selectBoardChatEnabled, selectGithubEditingEnabled } from '~/slices/featureFlagsSlice';
 import { selectCardDetail } from '../../../Card/slices/cardDetailSlice';
@@ -846,6 +846,10 @@ const BoardPage = () => {
   }
 
   if (!board) return null;
+  // The store still holds the last board until this one loads: rendering it
+  // flashes the old title (and shifts the header) before snapping to the new one.
+  const routeId = boardRouteId ?? resolvedBoardRouteId;
+  if (routeId && board.id !== routeId && getBoardRouteId(board) !== routeId && board.id !== resolvedBoardId) return null;
 
   const tabs = [
     { id: 'board' as const, label: 'Board' },
@@ -986,7 +990,7 @@ const BoardPage = () => {
         {/* WHY: relative z-10 ensures this stacking context paints above the BoardCanvas sibling,
           preventing the header dropdown from being hidden behind kanban column elements */}
         <div
-          className={`relative z-10 border-b border-border${board.background ? ' bg-bg-surface/75 backdrop-blur-2xl' : ' bg-bg-surface'}`}
+          className={`relative z-30 border-b border-border${board.background ? ' bg-bg-surface/75 backdrop-blur-2xl' : ' bg-bg-surface'}`}
         >
           <BoardHeader
             board={starredOverride === null ? board : { ...board, isStarred: starredOverride }}

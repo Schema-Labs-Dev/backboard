@@ -1,6 +1,11 @@
 import type { Config } from 'tailwindcss';
 import typography from '@tailwindcss/typography';
 
+// Theme colours are CSS variables; colour-mix lets Tailwind's opacity
+// modifiers (bg-danger/10, border-primary/30, bg-bg-overlay/60) work on them.
+// Plain var() colours silently drop the modifier and render nothing.
+const a = (v: string) => `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: 'class',
@@ -28,26 +33,26 @@ const config: Config = {
     extend: {
       colors: {
         /* Brand */
-        primary: 'var(--color-primary)',
-        'primary-hover': 'var(--color-primary-hover)',
-        secondary: 'var(--color-secondary)',
-        accent: 'var(--color-accent)',
+        primary: a('--color-primary'),
+        'primary-hover': a('--color-primary-hover'),
+        secondary: a('--color-secondary'),
+        accent: a('--color-accent'),
 
         /* Surfaces */
-        'bg-base': 'var(--bg-base)',
-        'bg-surface': 'var(--bg-surface)',
-        'bg-overlay': 'var(--bg-overlay)',
-        'bg-sunken': 'var(--bg-sunken)',
+        'bg-base': a('--bg-base'),
+        'bg-surface': a('--bg-surface'),
+        'bg-overlay': a('--bg-overlay'),
+        'bg-sunken': a('--bg-sunken'),
 
         /* Borders */
-        border: 'var(--border)',
-        'border-strong': 'var(--border-strong)',
+        border: a('--border'),
+        'border-strong': a('--border-strong'),
 
         /* Semantic */
-        danger: 'var(--color-danger)',
-        success: 'var(--color-success)',
-        warning: 'var(--color-warning)',
-        info: 'var(--color-info)',
+        danger: a('--color-danger'),
+        success: a('--color-success'),
+        warning: a('--color-warning'),
+        info: a('--color-info'),
       },
       textColor: {
         base: 'var(--text-base)',
@@ -64,5 +69,6 @@ const config: Config = {
   },
   plugins: [typography],
 };
+
 
 export default config;

@@ -88,7 +88,7 @@ const GuestsTab = ({ boardId, isAdmin }: Props) => {
       {/* Invite form — only for admins */}
       {isAdmin && (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          <p className="mb-2 text-xs text-subtle">
             Invite guest by email
           </p>
           <form onSubmit={handleInvite} className="flex gap-2">
@@ -102,13 +102,13 @@ const GuestsTab = ({ boardId, isAdmin }: Props) => {
               }}
               placeholder="guest@example.com"
               disabled={inviting}
-              className="flex-1 rounded border border-border bg-bg-overlay px-3 py-1.5 text-sm text-base placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+              className="h-9 flex-1 rounded-lg border border-border bg-bg-surface px-3 text-sm text-base placeholder:text-subtle focus:border-primary focus:outline-none disabled:opacity-50"
               aria-label="Guest email address"
             />
             <button
               type="submit"
               disabled={inviting || !email.trim()}
-              className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-inverse hover:bg-indigo-500 disabled:opacity-50 transition-colors"
+              className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-inverse hover:bg-primary-hover disabled:opacity-50 transition-colors"
             >
               {inviting ? 'Inviting…' : 'Invite'}
             </button>
@@ -162,11 +162,11 @@ const GuestsTab = ({ boardId, isAdmin }: Props) => {
 
       {/* Guest list */}
       <div>
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Guests</p>
+        <p className="mb-1 text-xs font-medium text-subtle">Guests on this board</p>
         {isLoading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : guests.length === 0 ? (
-          <p className="text-sm text-muted">No guests yet.</p>
+          <p className="text-sm text-subtle">No guests yet. Guests are people outside the workspace who only see this board.</p>
         ) : (
           <ul className="divide-y divide-border">
             {guests.map((guest) => (

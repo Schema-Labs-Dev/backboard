@@ -59,7 +59,6 @@ const BackgroundPicker = ({ boardId }: Props) => {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">Background</p>
 
       {/* Current background preview */}
       {currentBackground ? (
@@ -107,7 +106,7 @@ const BackgroundPicker = ({ boardId }: Props) => {
               void handleRemove();
             }}
             disabled={uploading || removing}
-            className="flex items-center gap-1.5 rounded-md border border-red-700 px-3 py-1.5 text-xs text-danger transition-colors hover:bg-red-900/30 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-danger transition-colors hover:bg-bg-overlay disabled:opacity-50"
             aria-label="Remove background"
           >
             <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -118,7 +117,7 @@ const BackgroundPicker = ({ boardId }: Props) => {
 
       {error && <p className="text-xs text-danger">{error}</p>}
 
-      <p className="text-xs text-muted">JPEG or PNG, max 10 MB</p>
+      <p className="text-xs text-subtle">JPEG or PNG, up to 10 MB</p>
     </div>
   );
 };

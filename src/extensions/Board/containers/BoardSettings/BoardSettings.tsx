@@ -1,7 +1,11 @@
-// BoardSettings — slide-in panel for board-level settings.
+// BoardSettings — slide-in panel for board-level settings: who can open the
+// board, how it looks, its labels and fields, and your own notifications.
+// (Plugins, the GitHub link and state transitions are gone: none of them work
+// in Backboard.)
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { PuzzlePieceIcon, UserCircleIcon } from '@heroicons/react/24/outline';
+import { useParams } from 'react-router-dom';
+import { XMarkIcon } from '@heroicons/react/24/outline';
+import type { ReactNode } from 'react';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { selectBoard } from '../../slices/boardSlice';
 import { apiClient } from '~/common/api/client';
@@ -12,9 +16,6 @@ import BackgroundPicker from './BackgroundPicker';
 import BoardLabelsPanel from './BoardLabelsPanel';
 import BoardNotificationToggle from './BoardNotificationToggle';
 import BoardNotificationTypePreferences from './BoardNotificationTypePreferences';
-import GithubProjectUrlSetting from './GithubProjectUrlSetting';
-import StateTransitionsSettingsEntry from '~/extensions/StateTransitions/components/StateTransitionsSettingsEntry';
-import { boardPath } from '~/common/routing/shortUrls';
 
 interface Props {
   onClose: () => void;
@@ -28,173 +29,104 @@ interface Props {
   canManageIntegrations?: boolean;
 }
 
-const BoardSettings = ({
-  onClose,
-  isGuest = false,
-  isViewerGuest = false,
-  isBoardParticipant = true,
-  canManageIntegrations = false,
-}: Props) => {
-  const navigate = useNavigate();
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-border px-5 py-5 first:border-t-0">
+      <h3 className="text-[13px] font-semibold text-base">{title}</h3>
+      {hint ? <p className="mt-0.5 text-xs text-subtle">{hint}</p> : null}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+const BoardSettings = ({ onClose, isGuest = false, isViewerGuest = false, isBoardParticipant = true }: Props) => {
   const { boardId } = useParams<{ boardId: string }>();
   const board = useAppSelector(selectBoard);
-  const canEditGuestWritableSettings = !isViewerGuest;
+  const canEdit = !isViewerGuest;
 
-  // Local state mirrors board.visibility; initialised once board is loaded.
   const [visibility, setVisibility] = useState<BoardVisibility>(
     (board as { visibility?: BoardVisibility } | null)?.visibility ?? 'PRIVATE'
   );
   const [saving, setSaving] = useState(false);
   const [boardNotificationsEnabled, setBoardNotificationsEnabled] = useState(true);
 
-  // Sync local state when the board is loaded (e.g. after initial fetch).
   useEffect(() => {
     const v = (board as { visibility?: BoardVisibility } | null)?.visibility;
     if (v) setVisibility(v);
   }, [board]);
 
-  const handleVisibilityChange = async (newVisibility: BoardVisibility) => {
-    if (!boardId || newVisibility === visibility) return;
-    setVisibility(newVisibility); // optimistic update
+  const handleVisibilityChange = async (next: BoardVisibility) => {
+    if (!boardId || next === visibility) return;
+    setVisibility(next);
     setSaving(true);
     try {
-      await patchBoardVisibility({ api: apiClient, boardId, visibility: newVisibility });
+      await patchBoardVisibility({ api: apiClient, boardId, visibility: next });
     } catch {
-      // Rollback on failure.
-      const prev = (board as { visibility?: BoardVisibility } | null)?.visibility ?? 'PRIVATE';
-      setVisibility(prev);
+      setVisibility((board as { visibility?: BoardVisibility } | null)?.visibility ?? 'PRIVATE');
     } finally {
       setSaving(false);
     }
   };
 
-  const handlePluginsClick = () => {
-    onClose();
-    if (!boardId) return;
-    navigate(`${boardPath({ id: boardId })}/settings/plugins`);
-  };
-
   return (
-    // Backdrop
-    <div className="fixed inset-0 z-30 bg-black/50" onClick={onClose} aria-label="Close settings">
-      {/* Panel — stop click propagation so clicks inside don't close */}
+    <div className="fixed inset-0 z-30 bg-black/30" onClick={onClose} aria-label="Close settings">
       <div
-        className="absolute right-0 top-0 h-full w-80 bg-bg-base border-l border-border flex flex-col shadow-2xl"
+        className="absolute right-0 top-0 flex h-full w-[400px] max-w-full flex-col border-l border-border bg-bg-surface"
         onClick={(e) => {
           e.stopPropagation();
         }}
         role="dialog"
-        aria-label="Board Settings"
+        aria-label="Board settings"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h2 className="text-base font-semibold text-sm">Board Settings</h2>
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-base">Board settings</h2>
+            {board?.title ? <p className="truncate text-xs text-subtle">{board.title}</p> : null}
+          </div>
           <button
-            className="text-muted hover:text-subtle transition-colors"
+            type="button"
+            className="rounded-md p-1 text-subtle transition-colors hover:bg-bg-overlay hover:text-base"
             onClick={onClose}
             aria-label="Close settings panel"
           >
-            ✕
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          {/* Visibility — full members only. Guests can still manage board-writable settings below based on guest subtype. */}
+        <div className="flex-1 overflow-y-auto">
           {!isGuest && (
-            <VisibilitySelector
-              value={visibility}
-              onChange={(next) => {
-                void handleVisibilityChange(next);
-              }}
-              disabled={saving}
-            />
+            <Section title="Who can open it">
+              <VisibilitySelector
+                value={visibility}
+                onChange={(next) => {
+                  void handleVisibilityChange(next);
+                }}
+                disabled={saving}
+              />
+            </Section>
           )}
 
-          {/* Background + board schema settings — full members and MEMBER guests. */}
-          {canEditGuestWritableSettings && (
+          {canEdit && boardId && (
             <>
-              <div className="border-t border-border pt-4">
-                <BackgroundPicker boardId={boardId ?? ''} />
-              </div>
-
-              <div className="border-t border-border pt-4">
+              <Section title="Labels" hint="Colour-code cards. They also colour the timeline.">
+                <BoardLabelsPanel boardId={boardId} />
+              </Section>
+              <Section title="Custom fields" hint="Extra details on every card, like a budget or a venue.">
                 <BoardCustomFieldsPanel />
-              </div>
-
-              <div className="border-t border-border pt-4">
-                {boardId && <BoardLabelsPanel boardId={boardId} />}
-              </div>
-
-              {boardId && board?.title && (
-                <div className="border-t border-border pt-4">
-                  <StateTransitionsSettingsEntry
-                    boardId={boardId}
-                    boardTitle={board.title}
-                    canOpenEditor={!isGuest}
-                  />
-                </div>
-              )}
-
-              {/* Plugins stay full-member only. */}
-              {!isGuest && (
-                <div className="border-t border-border pt-4">
-                  <button
-                    onClick={handlePluginsClick}
-                    className="w-full text-left px-3 py-2 rounded text-sm text-subtle hover:bg-bg-surface flex items-center gap-2 transition-colors"
-                  >
-                    <PuzzlePieceIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Plugins</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Integrations — GitHub Project URL (Admin only for write, visible to all members) */}
-              {!isGuest && (
-                <div className="border-t border-border pt-4">
-                  {boardId && (
-                    <GithubProjectUrlSetting boardId={boardId} disabled={!canManageIntegrations} />
-                  )}
-                </div>
-              )}
+              </Section>
+              <Section title="Background">
+                <BackgroundPicker boardId={boardId} />
+              </Section>
             </>
           )}
 
-          {/* VIEWER guests can still view transition rules but cannot open the editor. */}
-          {isViewerGuest && boardId && board?.title && (
-            <div className="border-t border-border pt-4">
-              <StateTransitionsSettingsEntry
-                boardId={boardId}
-                boardTitle={board.title}
-                canOpenEditor={false}
-              />
-            </div>
-          )}
-
-          {/* User settings — per-board notification preferences; only shown for board participants (members/guests). */}
-          {isBoardParticipant && (
-            <div className={isGuest ? '' : 'border-t border-border pt-4'}>
-              <div className="flex items-center gap-2 mb-3">
-                <UserCircleIcon className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  User settings
-                </h3>
+          {isBoardParticipant && boardId && (
+            <Section title="Your notifications" hint="Only for you, on this board.">
+              <BoardNotificationToggle boardId={boardId} onMasterEnabledChange={setBoardNotificationsEnabled} />
+              <div className="mt-4">
+                <BoardNotificationTypePreferences boardId={boardId} disabledByBoardNotifications={!boardNotificationsEnabled} />
               </div>
-              {boardId && (
-                <>
-                  <BoardNotificationToggle
-                    boardId={boardId}
-                    onMasterEnabledChange={setBoardNotificationsEnabled}
-                  />
-                  <div className="mt-4">
-                    <BoardNotificationTypePreferences
-                      boardId={boardId}
-                      disabledByBoardNotifications={!boardNotificationsEnabled}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
+            </Section>
           )}
         </div>
       </div>

@@ -2,6 +2,7 @@
 // Tabs: Members (list/add/change role/remove), Guests (invite by email/list/revoke).
 // Only ADMIN/OWNER board members can edit; others see read-only views.
 import { useEffect, useMemo, useState } from 'react';
+import { CheckIcon, LinkIcon, LockClosedIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useParams } from 'react-router-dom';
 import { useAppSelector } from '~/hooks/useAppSelector';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
@@ -148,135 +149,98 @@ const BoardMembersPanel = ({ onClose, isGuest = false }: Props) => {
     await removeMember({ boardId, userId });
   };
 
+  const tabCls = (on: boolean) =>
+    `-mb-px border-b-2 px-1 pb-2.5 text-[13px] font-medium transition-colors ${on ? 'border-primary text-base' : 'border-transparent text-subtle hover:text-base'}`;
+  const visibilityNote =
+    board?.visibility === 'PRIVATE'
+      ? 'Private: only the people below, and workspace admins'
+      : board?.visibility === 'PUBLIC'
+        ? 'Public: anyone with the link can view'
+        : 'Workspace: everyone in the workspace can open it';
+
   return (
-    // Backdrop
-    <div
-      className="fixed inset-0 z-30 bg-black/50"
-      onClick={onClose}
-      aria-label="Close members panel"
-    >
-      {/* Panel — stop propagation so clicks inside don't close */}
+    <div className="fixed inset-0 z-30 bg-black/30" onClick={onClose} aria-label="Close members panel">
       <div
-        className="absolute right-0 top-0 h-full w-80 bg-bg-base border-l border-border flex flex-col shadow-2xl"
+        className="absolute right-0 top-0 flex h-full w-[400px] max-w-full flex-col border-l border-border bg-bg-surface"
         onClick={(e) => {
           e.stopPropagation();
         }}
         role="dialog"
-        aria-label="Board Members"
+        aria-label="Share board"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h2 className="text-base font-semibold text-sm">Board Members</h2>
-          <button
-            className="text-muted hover:text-subtle transition-colors"
-            onClick={onClose}
-            aria-label="Close members panel"
-          >
-            ✕
-          </button>
+        <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-base">Share</h2>
+            {board?.title ? <p className="truncate text-xs text-subtle">{board.title}</p> : null}
+          </div>
+          <div className="flex items-center gap-1">
+            <CopyLinkButton />
+            <button
+              type="button"
+              className="rounded-md p-1 text-subtle transition-colors hover:bg-bg-overlay hover:text-base"
+              onClick={onClose}
+              aria-label="Close members panel"
+            >
+              <XMarkIcon className="h-5 w-5" />
+            </button>
+          </div>
         </div>
+        <p className="mx-5 mb-3 flex items-center gap-1.5 rounded-lg bg-bg-overlay px-3 py-2 text-xs text-subtle">
+          <LockClosedIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {visibilityNote}
+        </p>
 
-        {/* Tab navigation */}
-        <div className="flex border-b border-border">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('members');
-            }}
-            className={`flex-1 py-2 text-xs font-semibold uppercase tracking-wide transition-colors ${
-              activeTab === 'members'
-                ? 'text-indigo-400 border-b-2 border-indigo-400 -mb-px'
-                : 'text-muted hover:text-subtle'
-            }`}
-            aria-selected={activeTab === 'members'}
-            role="tab"
-          >
-            Members
+        <div className="flex gap-5 border-b border-border px-5" role="tablist">
+          <button type="button" onClick={() => setActiveTab('members')} className={tabCls(activeTab === 'members')} aria-selected={activeTab === 'members'} role="tab">
+            People
+            <span className="ml-1.5 text-xs text-subtle">{boardMembers.length}</span>
           </button>
-          {/* Guests tab — only admins can invite guests; all can view */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('guests');
-            }}
-            className={`flex-1 py-2 text-xs font-semibold uppercase tracking-wide transition-colors ${
-              activeTab === 'guests'
-                ? 'text-indigo-400 border-b-2 border-indigo-400 -mb-px'
-                : 'text-muted hover:text-subtle'
-            }`}
-            aria-selected={activeTab === 'guests'}
-            role="tab"
-          >
+          <button type="button" onClick={() => setActiveTab('guests')} className={tabCls(activeTab === 'guests')} aria-selected={activeTab === 'guests'} role="tab">
             Guests
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-4">
           {activeTab === 'members' ? (
-            <>
-              {/* Add member input — only admins can add */}
-              {isAdmin && (
-                <div>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-                    Add member
-                  </p>
-                  <AddMemberInput
-                    candidates={candidates}
-                    onAdd={handleAdd}
-                    onFocusInput={handleAddMemberInputFocus}
-                  />
-                </div>
-              )}
+            <div className="space-y-4">
+              {isAdmin && <AddMemberInput candidates={candidates} onAdd={handleAdd} onFocusInput={handleAddMemberInputFocus} />}
 
-              {/* Join button — workspace member not yet on this board */}
               {canSelfJoin && (
-                <div className="rounded-md border border-border bg-bg-overlay px-4 py-3">
-                  <p className="mb-2 text-sm text-muted">
-                    You are not a member of this board yet. Join to appear in @mention suggestions.
-                  </p>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                  <p className="text-xs text-subtle">You're not on this board, so you won't show up in @mentions.</p>
                   <button
                     type="button"
                     disabled={isJoining}
                     onClick={handleJoin}
-                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-inverse hover:bg-primary-hover disabled:opacity-50"
+                    className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-base hover:bg-bg-overlay disabled:opacity-50"
                   >
-                    {isJoining ? 'Joining…' : 'Join this board'}
+                    {isJoining ? 'Joining…' : 'Join'}
                   </button>
                 </div>
               )}
 
-              {/* Member list */}
-              <div>
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
-                  Members
-                </p>
-                {isLoading ? (
-                  <p className="text-sm text-muted">Loading…</p>
-                ) : boardMembers.length === 0 ? (
-                  <p className="text-sm text-muted">No members yet.</p>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {boardMembers.map((member) => {
-                      // Last-admin guard: disable remove for the last ADMIN/OWNER.
-                      const isThisLastAdmin =
-                        (member.role === 'ADMIN' || member.role === 'OWNER') && adminCount <= 1;
-
-                      return (
-                        <MemberRow
-                          key={member.user_id}
-                          member={member}
-                          isLastAdmin={isThisLastAdmin}
-                          canEdit={isAdmin}
-                          onRoleChange={handleRoleChange}
-                          onRemove={handleRemove}
-                        />
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </>
+              {isLoading ? (
+                <p className="text-sm text-subtle">Loading…</p>
+              ) : boardMembers.length === 0 ? (
+                <p className="text-sm text-subtle">Nobody has been added yet.</p>
+              ) : (
+                <ul className="-mx-2">
+                  {boardMembers.map((member) => {
+                    const isThisLastAdmin = (member.role === 'ADMIN' || member.role === 'OWNER') && adminCount <= 1;
+                    return (
+                      <MemberRow
+                        key={member.user_id}
+                        member={member}
+                        isLastAdmin={isThisLastAdmin}
+                        canEdit={isAdmin}
+                        onRoleChange={handleRoleChange}
+                        onRemove={handleRemove}
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           ) : (
             <GuestsTab boardId={boardId ?? ''} isAdmin={isAdmin} />
           )}
@@ -285,5 +249,27 @@ const BoardMembersPanel = ({ onClose, isGuest = false }: Props) => {
     </div>
   );
 };
+
+function CopyLinkButton() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href.split('?')[0] ?? window.location.href);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          /* clipboard blocked */
+        }
+      }}
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-base hover:bg-bg-overlay"
+    >
+      {copied ? <CheckIcon className="h-3.5 w-3.5 text-success" /> : <LinkIcon className="h-3.5 w-3.5" />}
+      {copied ? 'Copied' : 'Copy link'}
+    </button>
+  );
+}
 
 export default BoardMembersPanel;

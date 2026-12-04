@@ -1,7 +1,7 @@
 // Sidebar — layout-level collapsible sidebar for all private pages.
 // Expanded: w-64 with icons + labels. Collapsed: w-16 icon-only rail with tooltips.
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -9,10 +9,12 @@ import {
   PlusIcon,
   RectangleStackIcon,
   HomeIcon,
+  Squares2X2Icon,
   FunnelIcon,
   BuildingStorefrontIcon,
   CheckCircleIcon,
   UsersIcon,
+  ChartBarIcon,
   BuildingOfficeIcon,
   PuzzlePieceIcon,
   UserPlusIcon,
@@ -277,9 +279,14 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
               <LogoMark className="h-8 w-8" />
             </button>
           ) : (
-            <div className="flex flex-1 items-center px-4 overflow-hidden">
+            <Link
+              to={activeWorkspace ? `/workspaces/${activeWorkspace.id}/home` : '/'}
+              onClick={onClose}
+              aria-label="Overview"
+              className="flex flex-1 items-center overflow-hidden px-4"
+            >
               <Logo className="h-[20px]" />
-            </div>
+            </Link>
           )}
           {/* Toggle collapse/expand button — desktop only */}
           {!isMobile && !collapsed && (
@@ -421,8 +428,8 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
               {!isGuest && (
                 <NavItem
                   to={`/workspaces/${activeWorkspace.id}/home`}
-                  icon={<HomeIcon className="h-[18px] w-[18px]" />}
-                  label="Home"
+                  icon={<Squares2X2Icon className="h-[18px] w-[18px]" />}
+                  label="Overview"
                   collapsed={collapsed}
                   onNavigate={onClose}
                 />
@@ -488,8 +495,8 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   />
                   <NavItem
                     to={`/workspaces/${activeWorkspace.id}/crm/team`}
-                    icon={<UsersIcon className="h-[18px] w-[18px]" />}
-                    label="Team"
+                    icon={<ChartBarIcon className="h-[18px] w-[18px]" />}
+                    label="Workload"
                     collapsed={collapsed}
                     onNavigate={onClose}
                   />

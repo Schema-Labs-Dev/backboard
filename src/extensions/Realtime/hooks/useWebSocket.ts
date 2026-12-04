@@ -54,7 +54,9 @@ export function useWebSocket({
   onQueueOverflow,
   fetchMissedEvents,
 }: UseWebSocketOptions): UseWebSocketResult {
-  const [connectionState, setConnectionState] = useState<ConnectionState>('reconnecting');
+  // Start as connected: the first connect takes a moment, and showing
+  // "Reconnecting…" for it is wrong (it only means something after a drop).
+  const [connectionState, setConnectionState] = useState<ConnectionState>('connected');
   const [pollingActive, setPollingActive] = useState(false);
   const lastSeqRef = useRef(lastSequence);
   const isReplayingRef = useRef(false);

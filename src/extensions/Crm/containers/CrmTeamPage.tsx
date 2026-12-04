@@ -1,5 +1,6 @@
-// The team: who leads what, who's behind, who finishes on time, and the
-// organisations that need someone's attention right now.
+// Workload: how the sales work is spread across the people in this workspace,
+// who keeps up, and the organisations that need someone now. (Adding or
+// removing people is Members; this page only reads.)
 import { Link, useParams } from 'react-router-dom';
 import { Avatar, Page, PageHeader, Panel, PanelHeader } from '~/common/components/ui';
 import { cn } from '~/common/utils/cn';
@@ -26,39 +27,49 @@ export default function CrmTeamPage() {
   const members = data?.members ?? [];
   const attention = data?.attention ?? [];
   const overdue = members.reduce((n, m) => n + m.overdue, 0);
+  const working = members.filter((m) => m.leads || m.openTasks || m.loggedLast7 || m.doneLast7 || m.lastLoggedAt);
+  const idle = members.filter((m) => !working.includes(m));
 
   return (
     <Page wide>
-      <PageHeader title="Team" description={isLoading ? 'Loading…' : `${members.length} people · ${overdue} overdue task${overdue === 1 ? '' : 's'} · ${attention.length} organisations need attention`} />
+      <PageHeader
+        title="Workload"
+        description={
+          isLoading ? (
+            'Loading…'
+          ) : (
+            <>
+              Who leads what, who's behind and who follows up on time · {overdue} overdue task{overdue === 1 ? '' : 's'} · {attention.length} organisation{attention.length === 1 ? '' : 's'} need attention.{' '}
+              <Link to={`/workspace/${workspaceId}`} className="text-link hover:underline">
+                Manage people in Members
+              </Link>
+            </>
+          )
+        }
+      />
 
       <Panel className="mb-6">
-        <PanelHeader title="Who's doing what" hint="Last 7 days for logged and done; on time over the last 30 days" />
+        <PanelHeader title="By person" hint="This week = the last 7 days; on time counts tasks finished in the last 30 days" />
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-bg-overlay/60 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle">
-                <th className="px-5 py-2.5">Person</th>
-                <th className="px-4 py-2.5 text-right">Leads</th>
-                <th className="px-4 py-2.5 text-right">Open tasks</th>
-                <th className="px-4 py-2.5 text-right">Overdue</th>
-                <th className="px-4 py-2.5 text-right">Due this week</th>
-                <th className="px-4 py-2.5 text-right">Done (7d)</th>
-                <th className="px-4 py-2.5 text-right">On time</th>
-                <th className="px-4 py-2.5 text-right">Logged (7d)</th>
-                <th className="px-4 py-2.5 text-right">Going stale</th>
-                <th className="px-5 py-2.5">Last logged</th>
+              <tr className="border-b border-border text-left text-xs font-medium text-subtle">
+                <th className="px-5 py-2.5 font-medium">Person</th>
+                <th className="px-4 py-2.5 text-right font-medium">Leads</th>
+                <th className="px-4 py-2.5 text-right font-medium">Open tasks</th>
+                <th className="px-4 py-2.5 text-right font-medium">This week</th>
+                <th className="px-4 py-2.5 text-right font-medium">On time</th>
+                <th className="px-4 py-2.5 text-right font-medium">Going stale</th>
+                <th className="px-5 py-2.5 font-medium">Last logged</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {members.map((m) => (
+              {working.map((m) => (
                 <tr key={m.person?.id ?? m.role} className="hover:bg-bg-overlay/40">
                   <td className="px-5 py-3">
                     <span className="flex items-center gap-2.5">
                       <Avatar name={m.person ? personName(m.person) : '?'} src={m.person?.avatarUrl ?? null} size={28} />
-                      <span>
-                        <span className="block font-semibold text-base">{m.person ? personName(m.person) : 'Unknown'}</span>
-                        <span className="block text-[11px] capitalize text-subtle">{m.role.toLowerCase()}</span>
-                      </span>
+                      <span className="font-semibold text-base">{m.person ? personName(m.person) : 'Unknown'}</span>
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -66,21 +77,13 @@ export default function CrmTeamPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Num value={m.openTasks} to={m.person ? `${base}/follow-ups?who=${m.person.id}` : undefined} />
+                    {m.overdue ? <span className="ml-1.5 text-xs font-semibold text-danger">{m.overdue} late</span> : null}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <Num value={m.overdue} tone={m.overdue ? 'red' : undefined} to={m.person ? `${base}/follow-ups?who=${m.person.id}` : undefined} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Num value={m.dueThisWeek} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Num value={m.doneLast7} />
+                  <td className="px-4 py-3 text-right text-xs text-subtle">
+                    <span className="font-semibold text-base">{m.loggedLast7}</span> logged · <span className="font-semibold text-base">{m.doneLast7}</span> done
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Num value={m.onTimeRate == null ? '—' : `${m.onTimeRate}%`} tone={m.onTimeRate == null ? undefined : m.onTimeRate >= 80 ? 'green' : m.onTimeRate >= 50 ? 'amber' : 'red'} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Num value={m.loggedLast7} />
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Num value={m.staleOrgs} tone={m.staleOrgs ? 'amber' : undefined} />
@@ -91,10 +94,15 @@ export default function CrmTeamPage() {
             </tbody>
           </table>
         </div>
+        {idle.length ? (
+          <p className="border-t border-border px-5 py-3 text-xs text-subtle">
+            Not working on any organisation yet: {idle.map((m) => (m.person ? personName(m.person) : 'Unknown')).join(', ')}
+          </p>
+        ) : null}
       </Panel>
 
       <Panel>
-        <PanelHeader title="Needs attention" hint="Overdue, no lead, going stale or nothing planned — worst first" />
+        <PanelHeader title="Needs attention" hint="Overdue, no lead, going stale or nothing planned; worst first" />
         {attention.length ? (
           <ul className="divide-y divide-border">
             {attention.map((a) => {

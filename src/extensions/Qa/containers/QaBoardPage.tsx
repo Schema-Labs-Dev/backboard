@@ -1,7 +1,8 @@
 // The QA board (qa.evoke.black's home): every build under test, by status.
 // Click a build to start testing it, or to see who tested it and what failed.
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRightIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { useState } from 'react';
+import { ArrowRightIcon, CheckIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline';
 import { Avatar } from '~/common/components/ui';
 import { useBuildsQuery } from '../qa.api';
 import type { BuildCard, BuildStatus } from '../lib/types';
@@ -20,12 +21,12 @@ export default function QaBoardPage() {
           <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-base">QA</h1>
           <p className="mt-1 text-sm text-subtle">Every build under test. Click a build to start testing it, or to see who tested it and what failed.</p>
         </div>
-        <Link
-          to={qaPath(workspaceId, '/new')}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-gradient-to-b from-[#378EFF] to-[#0062E1] px-3.5 text-[13px] font-semibold text-white hover:brightness-105"
-        >
-          <PlusIcon className="h-4 w-4" /> Import a qa-template.md
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link to={qaPath(workspaceId, '/new')} className="text-[13px] font-medium text-subtle hover:text-base">
+            Import manually
+          </Link>
+          <CopyAddBuildPrompt workspaceId={workspaceId} />
+        </div>
       </div>
 
       {!isLoading && builds.length === 0 ? (
@@ -93,13 +94,13 @@ function BuildCardView({ build, workspaceId }: { build: BuildCard; workspaceId: 
             </span>
           ) : null}
           <span>{build.case_count} cases</span>
-          {build.feedback_count ? <span>{build.feedback_count} notes</span> : null}
+          {build.feedback_count ? <span>{build.feedback_count} {build.feedback_count === 1 ? 'note' : 'notes'}</span> : null}
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between">
         <div className="flex -space-x-2">
           {build.testers.slice(0, 5).map((t) => (
-            <Avatar key={t} name={t} size={26} className="ring-2 ring-bg-surface" />
+            <Avatar key={t} name={t} size={26} className="outline outline-2 outline-[var(--bg-surface)]" />
           ))}
           {build.testers.length === 0 ? <span className="text-xs text-subtle">No testers yet</span> : null}
         </div>
@@ -110,5 +111,48 @@ function BuildCardView({ build, workspaceId }: { build: BuildCard; workspaceId: 
         <ArrowRightIcon className="h-4 w-4" />
       </div>
     </Link>
+  );
+}
+
+/**
+ * The way builds get here: an agent that knows the build (its commits, what
+ * changed) writes the qa-template.md and adds it through Backboard's MCP.
+ */
+function addBuildPrompt(workspaceId: string): string {
+  const origin = window.location.origin;
+  return `Add the new build to QA on Backboard.
+
+1. Use the Backboard MCP server (tool names start with qa_). If it isn't connected, get a token at ${origin}/settings/api-tokens and connect it first.
+2. Work out what is in this build: the app, version and build number, and what changed since the last build (commits, merged PRs).
+3. Write its qa-template.md:
+   - Front matter: app, version, build; optional platform, api, channel, commit, date.
+   - A "# Title", then short info sections: what changed, how to install, test accounts.
+   - Checklists as "## A · Section title" with one line per case: "- A1 | What to do | What should happen". Cover each change, plus a short smoke test of sign-in, browsing, checkout and tickets.
+4. Call qa_add_build with workspaceId "${workspaceId}" and the template.
+5. Reply with the build's link: ${origin}/workspaces/${workspaceId}/qa/b/<slug from the result>.
+
+Later, to fix what testers find: qa_get_report on the build (failures worst first, with notes and files), fix them, then qa_set_build_status.`;
+}
+
+function CopyAddBuildPrompt({ workspaceId }: { workspaceId: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(addBuildPrompt(workspaceId));
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        } catch {
+          /* clipboard blocked */
+        }
+      }}
+      title="Copies a prompt for your agent: it writes this build's qa-template.md and adds it here through MCP"
+      className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-gradient-to-b from-[#378EFF] to-[#0062E1] px-3.5 text-[13px] font-semibold text-white hover:brightness-105"
+    >
+      {copied ? <CheckIcon className="h-4 w-4" /> : <ClipboardDocumentIcon className="h-4 w-4" />}
+      {copied ? 'Copied: paste it to your agent' : 'Copy prompt to add a build'}
+    </button>
   );
 }

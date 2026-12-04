@@ -89,9 +89,8 @@ const BoardLabelsPanel = ({ boardId }: Props) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch labels when modal opens
+  // Fetch labels on mount (for the preview) and whenever the modal opens.
   useEffect(() => {
-    if (!modalOpen) return;
     setLoading(true);
     getBoardLabels({ api: apiClient, boardId })
       .then((fetched) => {
@@ -218,16 +217,28 @@ const BoardLabelsPanel = ({ boardId }: Props) => {
 
   return (
     <>
-      {/* Entry row — matches the style of the Plugins row */}
+      {/* Entry row: the board's labels at a glance, click to manage. */}
       <button
         type="button"
         onClick={() => {
           setModalOpen(true);
         }}
-        className="w-full text-left px-3 py-2 rounded text-sm text-subtle hover:bg-bg-surface flex items-center gap-2 transition-colors"
+        className="flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-bg-overlay"
       >
-        <TagIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Labels</span>
+        <TagIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
+        <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+          {labels.length === 0 ? (
+            <span className="text-sm text-subtle">No labels yet</span>
+          ) : (
+            labels.slice(0, 6).map((l) => (
+              <span key={l.id} className="rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ backgroundColor: l.color, color: contrastText(l.color) }}>
+                {l.name}
+              </span>
+            ))
+          )}
+          {labels.length > 6 ? <span className="text-[11px] text-subtle">+{labels.length - 6}</span> : null}
+        </span>
+        <span className="shrink-0 text-xs font-medium text-link">Manage</span>
       </button>
 
       <Dialog.Root

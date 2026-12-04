@@ -2,6 +2,8 @@
 // The remove button is disabled (with tooltip) when this is the last ADMIN.
 import { useState } from 'react';
 import type { BoardMember, BoardMemberRole } from '../../slices/boardMembersSlice';
+import { Avatar } from '~/common/components/ui';
+import { XMarkIcon } from '@heroicons/react/24/outline';
 import { initials as toInitials } from '../../../../common/utils/initials';
 
 const ROLES: BoardMemberRole[] = ['ADMIN', 'MEMBER', 'VIEWER'];
@@ -27,40 +29,19 @@ const MemberRow = ({ member, isLastAdmin, canEdit, onRoleChange, onRemove }: Pro
   const removeTitle = isLastAdmin ? 'Cannot remove the last board admin' : `Remove ${label}`;
 
   return (
-    <li className="flex items-center gap-3 py-2">
-      {/* Avatar */}
-      <div
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-inverse overflow-hidden ${avatarUrl ? 'bg-bg-overlay' : 'bg-indigo-600'}`}
-        aria-hidden="true"
-      >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={label}
-            className="h-full w-full object-cover"
-            onError={() => {
-              setAvatarFailed(true);
-            }}
-          />
-        ) : (
-          initials(member)
-        )}
-      </div>
-
-      {/* Name / email */}
+    <li className="group flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-bg-overlay/60">
+      <Avatar name={label} src={avatarUrl ?? null} size={32} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-base">{label}</p>
-        {member.display_name && <p className="truncate text-xs text-muted">{member.email}</p>}
+        {member.display_name && <p className="truncate text-xs text-subtle">{member.email}</p>}
       </div>
-
-      {/* Role selector — only editable by admins/owners */}
       {canEdit ? (
         <select
           value={member.role}
           onChange={(e) => {
             onRoleChange(member.user_id, e.target.value as BoardMemberRole);
           }}
-          className="rounded border border-border bg-bg-overlay px-2 py-1 text-xs text-base focus:outline-none focus:ring-2 focus:ring-primary"
+          className="cursor-pointer rounded-md border-0 bg-transparent py-1 pl-2 pr-7 text-xs font-medium text-subtle hover:bg-bg-overlay focus:outline-none focus:ring-2 focus:ring-primary"
           aria-label={`Change role for ${label}`}
         >
           {ROLES.map((r) => (
@@ -70,24 +51,20 @@ const MemberRow = ({ member, isLastAdmin, canEdit, onRoleChange, onRemove }: Pro
           ))}
         </select>
       ) : (
-        <span className="text-xs text-muted">
-          {member.role.charAt(0) + member.role.slice(1).toLowerCase()}
-        </span>
+        <span className="text-xs text-subtle">{member.role.charAt(0) + member.role.slice(1).toLowerCase()}</span>
       )}
-
-      {/* Remove button — disabled for last admin */}
       {canEdit && (
         <button
           type="button"
           disabled={isLastAdmin}
           title={removeTitle}
           onClick={() => !isLastAdmin && onRemove(member.user_id)}
-          className={`ml-1 rounded p-1 text-muted transition-colors ${
-            isLastAdmin ? 'cursor-not-allowed opacity-40' : 'hover:bg-bg-overlay hover:text-danger'
+          className={`rounded-md p-1 text-subtle transition-opacity ${
+            isLastAdmin ? 'invisible' : 'opacity-0 hover:bg-bg-overlay hover:text-danger group-hover:opacity-100 focus:opacity-100'
           }`}
           aria-label={removeTitle}
         >
-          ✕
+          <XMarkIcon className="h-4 w-4" />
         </button>
       )}
     </li>

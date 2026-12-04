@@ -133,14 +133,14 @@ export default function CommandMenu({
     if (!wsId) return [];
     const q = query.trim();
     const nav: Item[] = [
-      { id: 'go-home', group: 'Go to', label: 'Home', icon: HomeIcon, run: go(`/workspaces/${wsId}/home`) },
+      { id: 'go-home', group: 'Go to', label: 'Overview', icon: HomeIcon, run: go(`/workspaces/${wsId}/home`) },
       { id: 'go-boards', group: 'Go to', label: 'Boards', icon: RectangleStackIcon, run: go(`/workspaces/${wsId}/boards`) },
       ...(modules.crm
         ? [
             { id: 'go-pipeline', group: 'Go to', label: 'Pipeline', icon: FunnelIcon, keywords: 'crm deals stages', run: go(`/workspaces/${wsId}/crm`) },
             { id: 'go-orgs', group: 'Go to', label: 'Organisations', icon: BuildingStorefrontIcon, keywords: 'crm venues partners creators table', run: go(`/workspaces/${wsId}/crm/table`) },
             { id: 'go-followups', group: 'Go to', label: 'Tasks', icon: CheckCircleIcon, keywords: 'crm follow-ups next steps due overdue', run: go(`/workspaces/${wsId}/crm/follow-ups`) },
-            { id: 'go-team', group: 'Go to', label: 'Team', icon: UsersIcon, keywords: 'crm people workload overdue attention', run: go(`/workspaces/${wsId}/crm/team`) },
+            { id: 'go-team', group: 'Go to', label: 'Workload', icon: UsersIcon, keywords: 'crm team people workload overdue attention', run: go(`/workspaces/${wsId}/crm/team`) },
           ]
         : []),
       ...(modules.qa

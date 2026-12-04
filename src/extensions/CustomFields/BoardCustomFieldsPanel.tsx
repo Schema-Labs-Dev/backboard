@@ -185,16 +185,13 @@ const BoardCustomFieldsPanel = () => {
 
   return (
     <div className="space-y-3" aria-label={translations['CustomFields.ariaOpenPanel']}>
-      <p className="text-xs font-medium text-subtle uppercase tracking-wide">
-        {translations['CustomFields.panelTitle']}
-      </p>
 
       {loading && <p className="text-xs text-muted">{translations['CustomFields.loading']}</p>}
       {error && <p className="text-xs text-danger">{error}</p>}
 
       {/* Existing fields list */}
       {!loading && fields.length === 0 && (
-        <p className="text-xs text-muted italic">{translations['CustomFields.noFields']}.</p>
+        <p className="text-xs text-subtle">{translations['CustomFields.noFields']}.</p>
       )}
 
       {fields.map((field) => {
@@ -279,7 +276,7 @@ const BoardCustomFieldsPanel = () => {
                     onClick={() => {
                       openOptionsEditor(field);
                     }}
-                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+                    className="text-xs font-medium text-link hover:underline"
                     aria-label={`Edit options for ${field.name}`}
                     disabled={busy}
                   >
@@ -414,7 +411,7 @@ const BoardCustomFieldsPanel = () => {
           onClick={() => {
             setShowForm(true);
           }}
-          className="w-full text-left text-xs text-blue-400 hover:text-blue-300 transition-colors py-1"
+          className="w-full text-left text-xs font-medium text-link hover:underline py-1"
           aria-label={translations['CustomFields.ariaCreateField']}
         >
           {translations['CustomFields.addFieldButton']}
