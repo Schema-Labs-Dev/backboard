@@ -16,12 +16,12 @@ const AutomationHeaderButton = ({ activeCount, onClick, hasBackground = false }:
   <Button
     variant="ghost"
     size="icon"
-    className={`relative${hasBackground ? ' text-white/90 hover:bg-white/20 hover:text-white' : ''}`}
+    className={`relative !h-8 !w-8 !rounded-lg !p-0${hasBackground ? ' text-white/90 hover:bg-white/20 hover:text-white' : ' text-muted hover:bg-bg-overlay hover:text-base'}`}
     onClick={onClick}
     aria-label={translations['automation.headerButton.ariaLabel']}
     title={translations['automation.panel.title']}
   >
-    <BoltIcon className="h-5 w-5" aria-hidden="true" />
+    <BoltIcon className="h-[18px] w-[18px]" aria-hidden="true" />
     {activeCount > 0 && (
       <span
         className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] font-bold leading-none text-inverse"

@@ -98,6 +98,7 @@ export default function NotificationContainer() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const knownNotificationIdsRef = useRef<Set<string>>(new Set());
+  const initialFetchStartedRef = useRef(false);
   const didRequestInitialFetchRef = useRef(false);
   const hasHydratedFromInitialFetchRef = useRef(false);
 
@@ -157,7 +158,10 @@ export default function NotificationContainer() {
     const known = knownNotificationIdsRef.current;
 
     if (!hasHydratedFromInitialFetchRef.current) {
-      if (!didRequestInitialFetchRef.current || notificationStatus === 'loading') {
+      // [why] Status starts 'idle' and returns to 'idle' after the fetch; only
+      // treat the list as loaded once the fetch has actually started and ended.
+      if (notificationStatus === 'loading') initialFetchStartedRef.current = true;
+      if (!didRequestInitialFetchRef.current || !initialFetchStartedRef.current || notificationStatus === 'loading') {
         return;
       }
 
@@ -165,24 +169,9 @@ export default function NotificationContainer() {
         known.add(notification.id);
       });
       hasHydratedFromInitialFetchRef.current = true;
-
-      const unreadNotifications = notifications.filter((notification) => !notification.read);
-      if (unreadNotifications.length === 0) {
-        return;
-      }
-
-      setToasts((prev) => {
-        const next = [...prev];
-
-        unreadNotifications
-          .slice(0, 3)
-          .reverse()
-          .forEach((notification) => {
-            next.push(buildNotificationToast(notification));
-          });
-
-        return next.slice(-5);
-      });
+      // [why] Unread ones from before this page load are in the bell already;
+      // re-toasting them on every load made the same pop-ups follow you around.
+      // Only notifications that arrive while you're here pop up.
       return;
     }
 

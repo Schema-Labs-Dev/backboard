@@ -375,7 +375,7 @@ const CardModal = ({
 
             {hasCover && (
               <div
-                className={`w-full overflow-hidden rounded-t-2xl ${(card.cover_size ?? 'SMALL') === 'FULL' ? 'h-44' : 'h-28'}`}
+                className={`relative w-full overflow-hidden rounded-t-2xl ${(card.cover_size ?? 'SMALL') === 'FULL' ? 'h-48' : 'h-36'}`}
                 style={
                   card.cover_image_url
                     ? undefined
@@ -386,7 +386,7 @@ const CardModal = ({
                   <img
                     src={card.cover_image_url}
                     alt="Card cover"
-                    className="h-full w-full object-contain"
+                    className="h-full w-full object-cover"
                     loading="eager"
                     draggable={false}
                   />

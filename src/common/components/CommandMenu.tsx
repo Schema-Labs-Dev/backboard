@@ -8,6 +8,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowRightIcon,
   BuildingStorefrontIcon,
+  CommandLineIcon,
   CheckCircleIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
@@ -173,6 +174,7 @@ export default function CommandMenu({
         },
       },
       { id: 'profile', group: 'Preferences', label: 'Your profile', icon: DocumentTextIcon, keywords: 'account name avatar', run: go('/settings/profile') },
+      { id: 'agents', group: 'Preferences', label: 'Connect an agent (MCP)', icon: CommandLineIcon, keywords: 'claude cursor api token mcp ai', run: go('/settings/api-tokens') },
     ];
 
     if (!q) return [...boardItems.slice(0, 6), ...nav, ...create, ...prefs];

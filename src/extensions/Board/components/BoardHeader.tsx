@@ -1,3 +1,4 @@
+import { EllipsisHorizontalIcon, UserPlusIcon } from '@heroicons/react/24/outline';
 // BoardHeader — sticky top bar with editable title, member avatars, share button and ⋯ menu.
 import { useState, useRef, useEffect } from 'react';
 import type { Board } from '../api';
@@ -205,18 +206,14 @@ const BoardHeader = ({
             <button
               type="button"
               onClick={onOpenMembers}
-              className="flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-inverse transition-colors"
+              className={
+                hasBackground
+                  ? 'inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[13px] font-semibold text-white backdrop-blur-md hover:bg-white/25'
+                  : 'inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-bg-surface px-3 text-[13px] font-semibold text-base transition-colors hover:border-border-strong hover:bg-bg-overlay/60'
+              }
               aria-label={translations['BoardHeader.shareAriaLabel']}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="h-3.5 w-3.5"
-                aria-hidden="true"
-              >
-                <path d="M13 4.5a2.5 2.5 0 1 1 .702 1.737L6.97 9.604a2.518 2.518 0 0 1 0 .793l6.733 3.367a2.5 2.5 0 1 1-.671 1.341l-6.733-3.367a2.5 2.5 0 1 1 0-3.475l6.733-3.367A2.52 2.52 0 0 1 13 4.5z" />
-              </svg>
+              <UserPlusIcon className="h-4 w-4" aria-hidden="true" />
               Share
             </button>
           </>
@@ -227,8 +224,8 @@ const BoardHeader = ({
         <div
           className={
             hasBackground
-              ? 'flex items-center gap-0.5 rounded-lg px-1.5 py-1 bg-white/15 backdrop-blur-md border border-white/20 shadow-sm'
-              : 'flex items-center gap-0.5'
+              ? 'flex h-9 items-center gap-0.5 rounded-[10px] border border-white/20 bg-white/15 px-0.5 backdrop-blur-md'
+              : 'flex h-9 items-center gap-0.5 rounded-[10px] border border-border bg-bg-surface px-0.5'
           }
         >
           {/* Board buttons bar — left of automation header button */}
@@ -251,7 +248,7 @@ const BoardHeader = ({
           {/* Settings menu — visible for all users; destructive actions gated below */}
           <div className="relative" ref={menuContainerRef}>
             <button
-              className={`rounded p-1.5 transition-colors${hasBackground ? ' text-white/90 hover:bg-white/20 hover:text-white' : ' text-muted hover:bg-bg-surface hover:text-subtle'}`}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors${hasBackground ? ' text-white/90 hover:bg-white/20 hover:text-white' : ' text-muted hover:bg-bg-overlay hover:text-base'}`}
               onClick={() => {
                 setMenuOpen((v) => !v);
               }}
@@ -259,13 +256,13 @@ const BoardHeader = ({
               aria-haspopup="true"
               aria-expanded={menuOpen}
             >
-              ···
+              <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 mt-1 w-48 rounded-md border border-border bg-bg-surface py-1 shadow-xl z-50">
+              <div className="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-border bg-bg-surface p-1 shadow-[0_12px_32px_rgba(0,0,0,0.14)]">
                 {onOpenSettings && (
                   <button
-                    className="block w-full px-4 py-2 text-left text-sm text-subtle hover:bg-bg-overlay"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm text-base hover:bg-bg-overlay"
                     onClick={() => {
                       setMenuOpen(false);
                       onOpenSettings();
@@ -276,7 +273,7 @@ const BoardHeader = ({
                 )}
                 {onArchive && (
                   <button
-                    className="block w-full px-4 py-2 text-left text-sm text-subtle hover:bg-bg-overlay"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm text-base hover:bg-bg-overlay"
                     onClick={() => {
                       setMenuOpen(false);
                       onArchive();
@@ -287,7 +284,7 @@ const BoardHeader = ({
                 )}
                 {onDelete && (
                   <button
-                    className="block w-full px-4 py-2 text-left text-sm text-danger hover:bg-bg-overlay"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"
                     onClick={() => {
                       setMenuOpen(false);
                       onDelete();
