@@ -20,7 +20,7 @@ export interface Workspace {
 }
 
 export type WorkspaceType = 'company' | 'engineering' | 'product' | 'sales' | 'operations' | 'marketing';
-export type WorkspaceModule = 'crm' | 'sprints' | 'roadmap' | 'content' | 'events';
+export type WorkspaceModule = 'crm' | 'sprints' | 'roadmap' | 'content' | 'events' | 'qa';
 export type WorkspaceModules = Record<WorkspaceModule, boolean>;
 
 export interface WorkspaceMember {

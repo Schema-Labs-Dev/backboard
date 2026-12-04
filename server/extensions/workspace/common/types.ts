@@ -5,16 +5,16 @@
 export const WORKSPACE_TYPES = ['company', 'engineering', 'product', 'sales', 'operations', 'marketing'] as const;
 export type WorkspaceType = (typeof WORKSPACE_TYPES)[number];
 
-export const MODULES = ['crm', 'sprints', 'roadmap', 'content', 'events'] as const;
+export const MODULES = ['crm', 'sprints', 'roadmap', 'content', 'events', 'qa'] as const;
 export type Module = (typeof MODULES)[number];
 export type Modules = Record<Module, boolean>;
 
-const off: Modules = { crm: false, sprints: false, roadmap: false, content: false, events: false };
+const off: Modules = { crm: false, sprints: false, roadmap: false, content: false, events: false, qa: false };
 
 export const DEFAULT_MODULES: Record<WorkspaceType, Modules> = {
-  company: { ...off, crm: true, sprints: true, roadmap: true },
-  engineering: { ...off, sprints: true },
-  product: { ...off, roadmap: true, sprints: true },
+  company: { ...off, crm: true, sprints: true, roadmap: true, qa: true },
+  engineering: { ...off, sprints: true, qa: true },
+  product: { ...off, roadmap: true, sprints: true, qa: true },
   sales: { ...off, crm: true },
   operations: { ...off, events: true },
   marketing: { ...off, content: true },

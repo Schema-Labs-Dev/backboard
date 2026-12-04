@@ -24,6 +24,7 @@ import { sprintGenerationRouter } from './extensions/sprintGeneration/api/index'
 import { asBuiltSyncRouter } from './extensions/asBuiltSync/api/index';
 import { labelRouter } from './extensions/label/api/index';
 import { crmRouter } from './extensions/crm/index';
+import { qaRouter } from './extensions/qa/index';
 import { startCrmSweep } from './extensions/crm/tasks';
 import { handleWsUpgrade, wsHandlers } from './extensions/realtime/api/index';
 import { handlePropagationPing } from './extensions/realtime/api/metrics';
@@ -242,6 +243,10 @@ async function router(req: Request): Promise<Response> {
   if (asBuiltSyncResponse) return asBuiltSyncResponse;
 
   // Backboard CRM (organisations, contacts, activities, pipeline).
+  // QA (rebuilt from qa.evoke.black).
+  const qaResponse = await qaRouter(req, path);
+  if (qaResponse) return qaResponse;
+
   const crmResponse = await crmRouter(req, path);
   if (crmResponse) return crmResponse;
 

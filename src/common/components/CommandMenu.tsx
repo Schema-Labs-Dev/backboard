@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowRightIcon,
+  BeakerIcon,
   BuildingStorefrontIcon,
   CommandLineIcon,
   CheckCircleIcon,
@@ -142,6 +143,12 @@ export default function CommandMenu({
             { id: 'go-team', group: 'Go to', label: 'Team', icon: UsersIcon, keywords: 'crm people workload overdue attention', run: go(`/workspaces/${wsId}/crm/team`) },
           ]
         : []),
+      ...(modules.qa
+        ? [
+            { id: 'go-qa', group: 'Go to', label: 'QA builds', icon: BeakerIcon, keywords: 'qa testing test plan testflight results', run: go(`/workspaces/${wsId}/qa`) },
+            { id: 'new-qa', group: 'Create', label: 'Import a QA build', icon: PlusIcon, keywords: 'qa template testflight', run: go(`/workspaces/${wsId}/qa/new`) },
+          ]
+        : []),
       { id: 'go-members', group: 'Go to', label: 'Members', icon: UsersIcon, keywords: 'people team invite', run: go(`/workspace/${wsId}`) },
       ...(canManage ? [{ id: 'go-settings', group: 'Go to', label: 'Workspace settings', icon: Cog6ToothIcon, keywords: 'type modules sections', run: go(`/workspaces/${wsId}/settings`) }] : []),
       { id: 'go-workspaces', group: 'Go to', label: 'All workspaces', icon: Squares2X2Icon, keywords: 'switch', run: go('/workspaces') },
@@ -206,7 +213,7 @@ export default function CommandMenu({
     const order = ['Go to', 'Boards', 'Cards', 'Organisations', 'Create', 'Preferences'];
     return [...local, ...remoteItems, ...orgItems].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, wsId, boards, remote, orgs, modules.crm, canManage, theme]);
+  }, [query, wsId, boards, remote, orgs, modules.crm, modules.qa, canManage, theme]);
 
   useEffect(() => setActive(0), [query]);
   useEffect(() => {

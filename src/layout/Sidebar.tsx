@@ -19,6 +19,8 @@ import {
   CommandLineIcon,
   DocumentTextIcon,
   Cog6ToothIcon,
+  BeakerIcon,
+  DocumentPlusIcon,
 } from '@heroicons/react/24/outline';
 import { useAppDispatch } from '~/hooks/useAppDispatch';
 import { useAppSelector } from '~/hooks/useAppSelector';
@@ -488,6 +490,27 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                     to={`/workspaces/${activeWorkspace.id}/crm/team`}
                     icon={<UsersIcon className="h-[18px] w-[18px]" />}
                     label="Team"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                </>
+              )}
+              {/* QA: builds under test, testers' runs and reports. */}
+              {!isGuest && modules.qa && (
+                <>
+                  <SectionHeading collapsed={collapsed}>QA</SectionHeading>
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/qa`}
+                    icon={<BeakerIcon className="h-[18px] w-[18px]" />}
+                    label="Builds"
+                    collapsed={collapsed}
+                    end
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/qa/new`}
+                    icon={<DocumentPlusIcon className="h-[18px] w-[18px]" />}
+                    label="Import a build"
                     collapsed={collapsed}
                     onNavigate={onClose}
                   />

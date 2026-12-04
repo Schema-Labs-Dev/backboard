@@ -27,7 +27,7 @@ export const WORKSPACE_TYPES: {
     label: 'Company',
     description: 'Everything in one place: boards, the CRM and the roadmap.',
     icon: BuildingOffice2Icon,
-    modules: { crm: true, sprints: true, roadmap: true, content: false, events: false },
+    modules: { crm: true, sprints: true, roadmap: true, content: false, events: false, qa: true },
     templates: ['blank', 'sprint', 'roadmap', 'ops'],
   },
   {
@@ -35,7 +35,7 @@ export const WORKSPACE_TYPES: {
     label: 'Engineering',
     description: 'Sprints, bugs and releases for the apps and the platform.',
     icon: CodeBracketIcon,
-    modules: { crm: false, sprints: true, roadmap: false, content: false, events: false },
+    modules: { crm: false, sprints: true, roadmap: false, content: false, events: false, qa: true },
     templates: ['sprint', 'bugs', 'blank'],
   },
   {
@@ -43,7 +43,7 @@ export const WORKSPACE_TYPES: {
     label: 'Product',
     description: 'The roadmap, specs and what we ship next.',
     icon: LightBulbIcon,
-    modules: { crm: false, sprints: true, roadmap: true, content: false, events: false },
+    modules: { crm: false, sprints: true, roadmap: true, content: false, events: false, qa: true },
     templates: ['roadmap', 'sprint', 'blank'],
   },
   {
@@ -51,7 +51,7 @@ export const WORKSPACE_TYPES: {
     label: 'Sales & partnerships',
     description: 'The CRM: venues, organisers, creators and partners.',
     icon: BriefcaseIcon,
-    modules: { crm: true, sprints: false, roadmap: false, content: false, events: false },
+    modules: { crm: true, sprints: false, roadmap: false, content: false, events: false, qa: false },
     templates: ['blank', 'ops'],
   },
   {
@@ -59,7 +59,7 @@ export const WORKSPACE_TYPES: {
     label: 'Operations',
     description: 'Events, checklists and the running of the company.',
     icon: CalendarDaysIcon,
-    modules: { crm: false, sprints: false, roadmap: false, content: false, events: true },
+    modules: { crm: false, sprints: false, roadmap: false, content: false, events: true, qa: false },
     templates: ['event', 'ops', 'blank'],
   },
   {
@@ -67,7 +67,7 @@ export const WORKSPACE_TYPES: {
     label: 'Marketing',
     description: 'Campaigns and the content calendar.',
     icon: MegaphoneIcon,
-    modules: { crm: false, sprints: false, roadmap: false, content: true, events: false },
+    modules: { crm: false, sprints: false, roadmap: false, content: true, events: false, qa: false },
     templates: ['content', 'blank'],
   },
 ];
@@ -75,6 +75,7 @@ export const WORKSPACE_TYPES: {
 export const MODULE_INFO: { value: WorkspaceModule; label: string; description: string }[] = [
   { value: 'crm', label: 'CRM', description: 'Pipeline, organisations, contacts and follow-ups.' },
   { value: 'sprints', label: 'Sprints', description: 'Engineering boards, bugs and releases.' },
+  { value: 'qa', label: 'QA', description: 'Test plans for each build, testers\' runs, results and reports.' },
   { value: 'roadmap', label: 'Roadmap', description: 'Product plans across boards.' },
   { value: 'events', label: 'Events', description: 'Event launches and checklists.' },
   { value: 'content', label: 'Content', description: 'The content calendar.' },

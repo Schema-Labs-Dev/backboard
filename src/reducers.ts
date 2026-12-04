@@ -23,5 +23,6 @@ export { default as searchReducer } from './extensions/Search/slices/searchSlice
 export { apiTokenApi } from './extensions/ApiToken/apiToken.slice';
 export { webhooksApi } from './extensions/Webhooks/webhooks.slice';
 export { crmApi } from './extensions/Crm/crm.api';
+export { qaApi } from './extensions/Qa/qa.api';
 export { stateTransitionsApi } from './extensions/StateTransitions/api';
 export { healthCheckTabReducer } from './extensions/HealthCheck/reducers';

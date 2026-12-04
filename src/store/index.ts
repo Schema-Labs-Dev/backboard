@@ -24,6 +24,7 @@ import {
   apiTokenApi,
   webhooksApi,
   crmApi,
+  qaApi,
   stateTransitionsApi,
   healthCheckTabReducer,
 } from '../reducers';
@@ -67,6 +68,7 @@ export const store = configureStore({
     [apiTokenApi.reducerPath]: apiTokenApi.reducer,
     [webhooksApi.reducerPath]: webhooksApi.reducer,
     [crmApi.reducerPath]: crmApi.reducer,
+    [qaApi.reducerPath]: qaApi.reducer,
     [stateTransitionsApi.reducerPath]: stateTransitionsApi.reducer,
     search: searchReducer,
     healthCheckTab: healthCheckTabReducer,
@@ -91,6 +93,7 @@ export const store = configureStore({
       apiTokenApi.middleware,
       webhooksApi.middleware,
       crmApi.middleware,
+      qaApi.middleware,
       stateTransitionsApi.middleware
     ),
 });

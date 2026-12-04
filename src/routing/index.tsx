@@ -138,6 +138,10 @@ const CrmTablePage = lazyPage(() => import('~/extensions/Crm/containers/CrmTable
 const CrmOrganisationPage = lazyPage(() => import('~/extensions/Crm/containers/CrmOrganisationPage'));
 const CrmFollowUpsPage = lazyPage(() => import('~/extensions/Crm/containers/CrmFollowUpsPage'));
 const CrmTeamPage = lazyPage(() => import('~/extensions/Crm/containers/CrmTeamPage'));
+const QaBoardPage = lazyPage(() => import('~/extensions/Qa/containers/QaBoardPage'));
+const QaImportPage = lazyPage(() => import('~/extensions/Qa/containers/QaImportPage'));
+const QaBuildPage = lazyPage(() => import('~/extensions/Qa/containers/QaBuildPage'));
+const QaRunPage = lazyPage(() => import('~/extensions/Qa/containers/QaRunPage'));
 
 // Lazy-loaded only when the flag is enabled — avoids bundling in production builds.
 const DesignSystemPage = config.designSystemEnabled
@@ -191,6 +195,11 @@ export default function AppRouter() {
                 <Route path="/workspaces/:workspaceId/crm/o/:orgId" element={<CrmOrganisationPage />} />
                 <Route path="/workspaces/:workspaceId/crm/follow-ups" element={<CrmFollowUpsPage />} />
                 <Route path="/workspaces/:workspaceId/crm/team" element={<CrmTeamPage />} />
+                {/* QA, rebuilt from qa.evoke.black. */}
+                <Route path="/workspaces/:workspaceId/qa" element={<QaBoardPage />} />
+                <Route path="/workspaces/:workspaceId/qa/new" element={<QaImportPage />} />
+                <Route path="/workspaces/:workspaceId/qa/b/:key" element={<QaBuildPage />} />
+                <Route path="/workspaces/:workspaceId/qa/r/:runId" element={<QaRunPage />} />
               </Route>
               <Route path="/b/:boardId/:slug?" element={<BoardPage />} />
               <Route path="/b/:boardId/e/state" element={<StateTransitionsEditorPage />} />
