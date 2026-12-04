@@ -393,11 +393,23 @@ Bun.serve({
     const s3ImgOrigin = env.S3_ENDPOINT
       ? env.S3_ENDPOINT
       : `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com`;
+    // Railway buckets serve virtual-host style (https://<bucket>.<endpoint host>):
+    // without this origin, uploaded covers, avatars and attachments are blocked.
+    const s3BucketOrigin = (() => {
+      try {
+        const u = new URL(env.S3_ENDPOINT);
+        return env.S3_BUCKET ? `${u.protocol}//${env.S3_BUCKET}.${u.host}` : null;
+      } catch {
+        return null;
+      }
+    })();
+    const s3Origins = [s3ImgOrigin, ...(s3BucketOrigin ? [s3BucketOrigin] : [])];
 
     applySecurityHeaders(headers, {
       extraFrameSrc: pluginOrigins.frameSrc,
-      extraConnectSrc: [s3ImgOrigin, 'https://sentry.jhorizon.io', ...pluginOrigins.connectSrc],
-      extraImgSrc: [s3ImgOrigin, 'https://chimedeck.jhorizon.io', ...pluginOrigins.imageSrc],
+      extraConnectSrc: [...s3Origins, 'https://sentry.jhorizon.io', ...pluginOrigins.connectSrc],
+      // images.unsplash.com: the photo behind the sign-in pages.
+      extraImgSrc: [...s3Origins, 'https://images.unsplash.com', 'https://chimedeck.jhorizon.io', ...pluginOrigins.imageSrc],
       extraStyleSrc: isDeveloperApiDocsPath ? ['https://unpkg.com'] : [],
       extraScriptSrc: isDeveloperApiDocsPath ? ['https://unpkg.com'] : [],
       frameAncestors: isAttachmentViewPath ? "'self'" : "'none'",
