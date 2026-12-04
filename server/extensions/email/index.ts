@@ -3,6 +3,7 @@
 import { flags } from '../../mods/flags';
 import { sendViaSes } from './mods/ses';
 import { sendViaConsole } from './mods/console';
+import { resendEnabled, sendViaResend } from './mods/resend';
 
 export interface EmailPayload {
   to: string;
@@ -13,7 +14,10 @@ export interface EmailPayload {
 
 export async function send(payload: EmailPayload): Promise<void> {
   const useSes = await flags.isEnabled('SES_ENABLED');
-  if (useSes) {
+  // Backboard: SES_ENABLED means "send email"; Resend carries it when configured.
+  if (useSes && resendEnabled()) {
+    await sendViaResend(payload);
+  } else if (useSes) {
     await sendViaSes(payload);
   } else {
     await sendViaConsole(payload);
