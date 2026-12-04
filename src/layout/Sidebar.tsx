@@ -480,7 +480,14 @@ export default function Sidebar({ onClose }: SidebarProps = {}) {
                   <NavItem
                     to={`/workspaces/${activeWorkspace.id}/crm/follow-ups`}
                     icon={<CheckCircleIcon className="h-[18px] w-[18px]" />}
-                    label="Follow-ups"
+                    label="Tasks"
+                    collapsed={collapsed}
+                    onNavigate={onClose}
+                  />
+                  <NavItem
+                    to={`/workspaces/${activeWorkspace.id}/crm/team`}
+                    icon={<UsersIcon className="h-[18px] w-[18px]" />}
+                    label="Team"
                     collapsed={collapsed}
                     onNavigate={onClose}
                   />

@@ -137,7 +137,8 @@ export default function CommandMenu({
         ? [
             { id: 'go-pipeline', group: 'Go to', label: 'Pipeline', icon: FunnelIcon, keywords: 'crm deals stages', run: go(`/workspaces/${wsId}/crm`) },
             { id: 'go-orgs', group: 'Go to', label: 'Organisations', icon: BuildingStorefrontIcon, keywords: 'crm venues partners creators table', run: go(`/workspaces/${wsId}/crm/table`) },
-            { id: 'go-followups', group: 'Go to', label: 'Follow-ups', icon: CheckCircleIcon, keywords: 'crm tasks next steps due', run: go(`/workspaces/${wsId}/crm/follow-ups`) },
+            { id: 'go-followups', group: 'Go to', label: 'Tasks', icon: CheckCircleIcon, keywords: 'crm follow-ups next steps due overdue', run: go(`/workspaces/${wsId}/crm/follow-ups`) },
+            { id: 'go-team', group: 'Go to', label: 'Team', icon: UsersIcon, keywords: 'crm people workload overdue attention', run: go(`/workspaces/${wsId}/crm/team`) },
           ]
         : []),
       { id: 'go-members', group: 'Go to', label: 'Members', icon: UsersIcon, keywords: 'people team invite', run: go(`/workspace/${wsId}`) },

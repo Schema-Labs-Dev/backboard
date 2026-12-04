@@ -110,7 +110,7 @@ const PillButton = ({
 }) => (
   <button
     type="button"
-    className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-muted hover:border-border-strong hover:text-base transition-colors disabled:opacity-40 disabled:pointer-events-none"
+    className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] text-subtle hover:bg-bg-overlay hover:text-base transition-colors disabled:opacity-40 disabled:pointer-events-none"
     onClick={onClick}
     disabled={disabled}
     aria-label={ariaLabel}
@@ -257,7 +257,7 @@ const LabelSection = ({
           aria-haspopup="dialog"
         >
           <TagIcon className="h-3 w-3" aria-hidden="true" />
-          {labels.length === 0 ? '+ Labels' : '+'}
+          {labels.length === 0 ? 'Add labels' : '+'}
         </PillButton>
       )}
 
@@ -515,7 +515,7 @@ const MemberSection = ({
           aria-haspopup="dialog"
         >
           <UserIcon className="h-3 w-3" aria-hidden="true" />
-          {members.length === 0 ? '+ Members' : '+'}
+          {members.length === 0 ? 'Add people' : '+'}
         </PillButton>
       )}
 
@@ -603,7 +603,7 @@ function getDuePillClass(status: DueDateStatus, hasDate: boolean): string {
   if (status === 'due-soon')
     return 'bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-300 dark:border-orange-500/30'; // orange due-soon chip — darker text for light mode
   if (hasDate) return 'bg-bg-overlay text-base hover:bg-bg-sunken border border-border';
-  return 'border border-dashed border-border text-muted hover:border-border-strong hover:text-base';
+  return 'text-subtle hover:bg-bg-overlay hover:text-base';
 }
 
 function getDueCheckboxClass(status: DueDateStatus): string {
@@ -639,7 +639,7 @@ const DatesButton = ({
     if (dueDate && startDate) return `${formatDate(startDate)} → ${formatDueDateTime(dueDate)}`;
     if (dueDate) return formatDueDateTime(dueDate);
     if (startDate) return `${formatDate(startDate)} →`;
-    return '+ Dates';
+    return 'Add dates';
   })();
 
   const handleSave = (start: string | null, due: string | null) => {
@@ -816,58 +816,46 @@ const CardMetaStrip = ({
   onDueCompleteChange,
 }: CardMetaStripProps) => {
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 px-2 py-1.5"
-      aria-label="Card metadata: labels, members, pricing, and dates"
+    <dl
+      className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 sm:grid-cols-[88px_minmax(0,1fr)_88px_minmax(0,1fr)]"
+      aria-label="Card details: members, labels and dates"
     >
-      {/* Labels */}
-      <LabelSection
-        labels={labels}
-        allLabels={allLabels}
-        {...(disabled && { disabled })}
-        onAttach={onLabelAttach}
-        onDetach={onLabelDetach}
-        onCreate={onLabelCreate}
-        onUpdate={onLabelUpdate}
-      />
-
-      {/* Divider */}
-      <span className="h-4 w-px bg-border flex-shrink-0" aria-hidden="true" />
-
-      {/* Members */}
-      <MemberSection
-        members={members}
-        boardMembers={boardMembers}
-        {...(disabled && { disabled })}
-        onAssign={onMemberAssign}
-        onRemove={onMemberRemove}
-      />
-
-      {/* Divider */}
-      <span className="h-4 w-px bg-border flex-shrink-0" aria-hidden="true" />
-
-      {/* Pricing */}
-      <MoneyButton
-        amount={amount}
-        currency={currency}
-        onMoneySave={onMoneySave}
-        {...(disabled && { disabled })}
-      />
-
-      {/* Divider */}
-      <span className="h-4 w-px bg-border flex-shrink-0" aria-hidden="true" />
-
-      {/* Dates */}
-      <DatesButton
-        startDate={startDate}
-        dueDate={dueDate}
-        dueComplete={dueComplete}
-        onStartDateChange={onStartDateChange}
-        onDueDateChange={onDueDateChange}
-        onDueCompleteChange={onDueCompleteChange}
-        {...(disabled && { disabled })}
-      />
-    </div>
+      {/* Properties, after ClickUp/Linear: a label, then the value you can change. */}
+      <dt className="text-[13px] text-subtle">Members</dt>
+      <dd className="min-w-0">
+        <MemberSection
+          members={members}
+          boardMembers={boardMembers}
+          {...(disabled && { disabled })}
+          onAssign={onMemberAssign}
+          onRemove={onMemberRemove}
+        />
+      </dd>
+      <dt className="text-[13px] text-subtle">Dates</dt>
+      <dd className="min-w-0">
+        <DatesButton
+          startDate={startDate}
+          dueDate={dueDate}
+          dueComplete={dueComplete}
+          onStartDateChange={onStartDateChange}
+          onDueDateChange={onDueDateChange}
+          onDueCompleteChange={onDueCompleteChange}
+          {...(disabled && { disabled })}
+        />
+      </dd>
+      <dt className="text-[13px] text-subtle">Labels</dt>
+      <dd className="min-w-0 sm:col-span-3">
+        <LabelSection
+          labels={labels}
+          allLabels={allLabels}
+          {...(disabled && { disabled })}
+          onAttach={onLabelAttach}
+          onDetach={onLabelDetach}
+          onCreate={onLabelCreate}
+          onUpdate={onLabelUpdate}
+        />
+      </dd>
+    </dl>
   );
 };
 

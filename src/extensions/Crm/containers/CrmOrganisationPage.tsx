@@ -1,7 +1,7 @@
 // One organisation: what it is, who looks after it, the people there, what
 // happened and what's next. Edits save as you leave a field.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArchiveBoxIcon,
   ArrowLeftIcon,
@@ -33,7 +33,6 @@ import {
   useOrganisationQuery,
   useSetAssigneesMutation,
   useStagesQuery,
-  useUpdateActivityMutation,
   useUpdateOrganisationMutation,
   type Activity,
   type ActivityKind,
@@ -41,7 +40,8 @@ import {
   type OrganisationFields,
   type Priority,
 } from '../crm.api';
-import { AssigneePicker, AssigneeStack, fieldInput, personName, PriorityMark, relativeDue, StageDot, timeAgo, TYPES, typeLabel } from '../components/parts';
+import { AssigneePicker, AssigneeStack, fieldInput, personName, PriorityMark, StageDot, timeAgo, TYPES, typeLabel } from '../components/parts';
+import { Discussion, HealthBadges, TasksPanel, useStageMove } from '../components/tasks';
 
 const KINDS: { value: ActivityKind; label: string; icon: typeof PhoneIcon }[] = [
   { value: 'note', label: 'Note', icon: PencilSquareIcon },
@@ -52,7 +52,7 @@ const KINDS: { value: ActivityKind; label: string; icon: typeof PhoneIcon }[] = 
   { value: 'visit', label: 'Visit', icon: MapPinIcon },
 ];
 
-const kindIcon = (k: ActivityKind) => (k === 'stage_change' ? ArrowPathIcon : k === 'created' ? SparklesIcon : KINDS.find((x) => x.value === k)?.icon ?? PencilSquareIcon);
+const kindIcon = (k: ActivityKind) => (k === 'stage_change' || k === 'system' ? ArrowPathIcon : k === 'created' ? SparklesIcon : KINDS.find((x) => x.value === k)?.icon ?? PencilSquareIcon);
 const kindVerb: Record<ActivityKind, string> = {
   note: 'added a note',
   call: 'logged a call',
@@ -62,6 +62,7 @@ const kindVerb: Record<ActivityKind, string> = {
   visit: 'logged a visit',
   stage_change: 'moved it',
   created: 'added this organisation',
+  system: '',
 };
 
 /** A text field that saves when you leave it, if it changed. */
@@ -197,10 +198,10 @@ function Composer({ org, workspaceId }: { org: OrganisationDetail; workspaceId: 
             className="w-full resize-y rounded-lg border border-border bg-bg-surface px-3 py-2 text-sm text-base outline-none placeholder:text-subtle focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
           <div className="grid gap-2 sm:grid-cols-[1fr_150px_170px]">
-            <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="Next step (optional), e.g. Send the deck" className={fieldInput} />
+            <input value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="Plan a next step (optional): becomes a task" className={fieldInput} />
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due" className={fieldInput} />
             <SelectMenu
-              ariaLabel="Who does the next step"
+              ariaLabel="Who owns the next step"
               value={owner}
               onChange={setOwner}
               options={[{ value: '', label: 'Me' }, ...members.filter((m) => m.userId !== me?.id).map((m) => ({ value: m.userId, label: personName(m) }))]}
@@ -232,40 +233,46 @@ function Composer({ org, workspaceId }: { org: OrganisationDetail; workspaceId: 
   );
 }
 
-function TimelineItem({ a, workspaceId, orgId, contactName }: { a: Activity; workspaceId: string; orgId: string; contactName?: string | undefined }) {
-  const [updateActivity] = useUpdateActivityMutation();
+function TimelineItem({ a, contactName }: { a: Activity; contactName?: string | undefined }) {
   const Icon = kindIcon(a.kind);
-  const due = relativeDue(a.dueAt);
-  const who = a.actor ? personName(a.actor) : 'Someone';
+  const who = a.actor ? personName(a.actor) : 'Backboard';
+  const finished = typeof a.meta?.taskTitle === 'string' ? (a.meta.taskTitle as string) : null;
+  const late = a.meta?.late === true;
+  // Backboard's own lines (assignments, hand-overs, escalations) sit quietly.
+  if (a.kind === 'system' || a.kind === 'stage_change' || a.kind === 'created') {
+    const escalated = a.meta?.escalated === true;
+    return (
+      <li className="relative flex gap-3 pb-4 last:pb-0">
+        <span className="absolute left-[15px] top-7 h-[calc(100%-20px)] w-px bg-border" aria-hidden="true" />
+        <span className={cn('relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border', escalated ? 'border-danger/30 bg-danger/10 text-danger' : 'border-border bg-bg-overlay text-subtle')}>
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <p className={cn('min-w-0 flex-1 pt-1.5 text-[13px]', escalated ? 'text-danger' : 'text-muted')}>
+          <span className="font-semibold text-base">{who}</span> {a.kind === 'system' ? a.body : kindVerb[a.kind]}
+          {a.kind === 'stage_change' && a.body ? <span className="font-medium text-base"> {a.body}</span> : null}
+          <span className="text-subtle"> · {timeAgo(a.occurredAt)}</span>
+        </p>
+      </li>
+    );
+  }
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
-      <span className="absolute left-[15px] top-8 h-[calc(100%-24px)] w-px bg-border last:hidden" aria-hidden="true" />
-      <span className={cn('relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border', a.kind === 'stage_change' || a.kind === 'created' ? 'border-border bg-bg-overlay text-subtle' : 'border-primary/20 bg-primary/10 text-primary')}>
+      <span className="absolute left-[15px] top-8 h-[calc(100%-24px)] w-px bg-border" aria-hidden="true" />
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1 pt-1">
         <p className="text-[13px] text-muted">
           <span className="font-semibold text-base">{who}</span> {kindVerb[a.kind]}
-          {a.kind === 'stage_change' && a.body ? <span className="font-medium text-base"> {a.body}</span> : null}
           {contactName ? <span> with {contactName}</span> : null}
           <span className="text-subtle"> · {timeAgo(a.occurredAt)}</span>
         </p>
-        {a.body && a.kind !== 'stage_change' ? <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-border bg-bg-surface px-3 py-2 text-sm text-base">{a.body}</p> : null}
-        {a.nextStep || a.dueAt ? (
-          <div className={cn('mt-2 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm', a.doneAt ? 'border-border bg-bg-overlay/60 text-subtle' : 'border-warning/30 bg-warning/5 text-base')}>
-            <button
-              type="button"
-              onClick={() => void updateActivity({ workspaceId, orgId, id: a.id, body: { done: !a.doneAt } })}
-              aria-label={a.doneAt ? 'Mark as not done' : 'Mark as done'}
-              className={cn('flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border', a.doneAt ? 'border-success bg-success text-white' : 'border-border-strong bg-bg-surface hover:border-success')}
-            >
-              {a.doneAt ? <CheckIcon className="h-3 w-3" strokeWidth={3} /> : null}
-            </button>
-            <span className={cn('min-w-0 flex-1', a.doneAt && 'line-through')}>{a.nextStep ?? 'Follow up'}</span>
-            {a.owner ? <span className="shrink-0 text-xs text-subtle">{personName(a.owner)}</span> : null}
-            {due && !a.doneAt ? <span className={cn('shrink-0 text-xs font-semibold', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-muted')}>{due.label}</span> : null}
-          </div>
+        {finished ? (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-subtle">
+            <CheckIcon className="h-3.5 w-3.5 text-success" strokeWidth={2.5} /> Finished “{finished}”{late ? <span className="font-semibold text-danger"> · late</span> : null}
+          </p>
         ) : null}
+        {a.body ? <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-border bg-bg-surface px-3 py-2 text-sm text-base">{a.body}</p> : null}
       </div>
     </li>
   );
@@ -366,15 +373,57 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Open stages as steps, current highlighted; won and lost at the end. */
+function StageStepper({ stages, current, onPick }: { stages: { id: string; name: string; color: string; kind: string }[]; current: string | null; onPick: (id: string) => void }) {
+  const idx = stages.findIndex((s) => s.id === current);
+  return (
+    <ol className="flex w-full overflow-x-auto rounded-xl border border-border bg-bg-surface p-1">
+      {stages.map((st, i) => {
+        const isCurrent = st.id === current;
+        const passed = idx >= 0 && i < idx && st.kind === 'open';
+        return (
+          <li key={st.id} className="min-w-[96px] flex-1">
+            <button
+              type="button"
+              onClick={() => !isCurrent && onPick(st.id)}
+              className={cn(
+                'flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors',
+                isCurrent ? 'text-white' : passed ? 'text-base hover:bg-bg-overlay' : 'text-subtle hover:bg-bg-overlay hover:text-base'
+              )}
+              style={isCurrent ? { backgroundColor: st.color } : undefined}
+              aria-current={isCurrent ? 'step' : undefined}
+            >
+              {passed ? <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} /> : isCurrent ? null : <StageDot stage={st} />}
+              <span className="truncate">{st.name}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: 'red' | 'amber' | undefined }) {
+  return (
+    <div className="min-w-0 px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle">{label}</p>
+      <p className={cn('mt-1 truncate text-sm font-semibold', tone === 'red' ? 'text-danger' : tone === 'amber' ? 'text-warning' : 'text-base')}>{value}</p>
+    </div>
+  );
+}
+
 export default function CrmOrganisationPage() {
   const { workspaceId = '', orgId = '' } = useParams<{ workspaceId: string; orgId: string }>();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'discussion' ? 'discussion' : 'activity';
   const { data: org, isLoading, isError } = useOrganisationQuery({ workspaceId, id: orgId });
   const { data: stages = [] } = useStagesQuery(workspaceId);
   const { data: members = [] } = useMembersQuery(workspaceId);
   const [update] = useUpdateOrganisationMutation();
   const [setAssignees] = useSetAssigneesMutation();
   const [del] = useDeleteOrganisationMutation();
+  const { move, dialog } = useStageMove(workspaceId, stages);
   const [name, setName] = useState('');
   useEffect(() => setName(org?.name ?? ''), [org?.name]);
 
@@ -395,19 +444,21 @@ export default function CrmOrganisationPage() {
     );
 
   const save = (body: Partial<OrganisationFields> & { archived?: boolean }) => void update({ workspaceId, id: org.id, body });
-  const stage = stages.find((s) => s.id === org.stageId);
   const contactName = (id: string | null) => (id ? org.contacts.find((c) => c.id === id)?.name : undefined);
-  const lead = org.assignees.find((a) => a.isLead)?.userId;
-  const open = org.activities.filter((a) => (a.nextStep || a.dueAt) && !a.doneAt);
+  const lead = org.assignees.find((a) => a.isLead);
+  const nextTask = org.tasks.find((t) => t.status === 'open');
+  const health = org.health;
+  const stage = stages.find((s) => s.id === org.stageId);
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-6 py-8">
+      {dialog}
       <Link to={`/workspaces/${workspaceId}/crm`} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-subtle hover:text-base">
         <ArrowLeftIcon className="h-4 w-4" />
         Pipeline
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <input
             value={name}
@@ -418,21 +469,14 @@ export default function CrmOrganisationPage() {
             className="-ml-2 w-full rounded-lg border border-transparent bg-transparent px-2 text-[26px] font-semibold tracking-[-0.02em] text-base outline-none hover:border-border focus:border-primary"
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <SelectMenu
-              size="sm"
-              ariaLabel="Stage"
-              value={org.stageId ?? ''}
-              onChange={(v) => save({ stageId: v })}
-              options={stages.map((st) => ({ value: st.id, label: st.name, leading: <StageDot stage={st} /> }))}
-              className="w-auto font-medium"
-              width={220}
-            />
             <Chip>{typeLabel(org.type)}</Chip>
             {org.tier ? <Chip tone="blue">Tier {org.tier}</Chip> : null}
             <span className="inline-flex items-center gap-1.5 text-xs text-subtle">
               <PriorityMark priority={org.priority} /> {org.priority} priority
             </span>
+            {org.city ? <span className="text-xs text-subtle">· {org.city}</span> : null}
             {org.archivedAt ? <Chip tone="amber">Archived</Chip> : null}
+            <HealthBadges health={health} />
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -460,46 +504,67 @@ export default function CrmOrganisationPage() {
         </div>
       </div>
 
+      <StageStepper stages={stages} current={org.stageId} onPick={(id) => void move(org, id)} />
+      {stage?.kind === 'lost' && org.lostReason ? <p className="mt-2 text-sm text-muted">Lost: {org.lostReason}</p> : null}
+
+      <div className="mb-6 mt-4 grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-2xl border border-border bg-bg-surface sm:grid-cols-4 sm:divide-y-0">
+        <Fact label="Lead" value={lead ? personName(lead) : 'Nobody'} tone={lead ? undefined : 'amber'} />
+        <Fact label="Next step" value={nextTask ? nextTask.title : 'None planned'} tone={nextTask ? (nextTask.overdue ? 'red' : undefined) : 'amber'} />
+        <Fact label="Last contact" value={health?.lastTouchAt ? timeAgo(health.lastTouchAt) : 'Never'} tone={health?.flags.includes('stale') ? 'amber' : undefined} />
+        <Fact label="In this stage" value={health?.daysInStage != null ? `${health.daysInStage} ${health.daysInStage === 1 ? 'day' : 'days'}` : '—'} />
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid content-start gap-6">
-          {open.length ? (
-            <Panel className="border-warning/30">
-              <PanelHeader title="Open follow-ups" hint={`${open.length} to do`} />
-              <ul className="divide-y divide-border">
-                {open.map((a) => {
-                  const due = relativeDue(a.dueAt);
-                  return (
-                    <li key={a.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
-                      <span className="min-w-0 flex-1 text-base">{a.nextStep ?? 'Follow up'}</span>
-                      {a.owner ? <span className="text-xs text-subtle">{personName(a.owner)}</span> : null}
-                      {due ? <span className={cn('text-xs font-semibold', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-muted')}>{due.label}</span> : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
-          ) : null}
+          <TasksPanel orgId={org.id} tasks={org.tasks} workspaceId={workspaceId} />
 
-          <Composer org={org} workspaceId={workspaceId} />
+          <div className="flex gap-1 border-b border-border" role="tablist">
+            {[
+              { id: 'activity', label: 'Activity' },
+              { id: 'discussion', label: `Discussion${org.commentCount ? ` · ${org.commentCount}` : ''}` },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  if (t.id === 'activity') params.delete('tab');
+                  else params.set('tab', t.id);
+                  setParams(params, { replace: true });
+                }}
+                className={cn('-mb-px border-b-2 px-3 pb-2.5 text-sm font-semibold transition-colors', tab === t.id ? 'border-primary text-base' : 'border-transparent text-subtle hover:text-base')}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-          <Panel>
-            <PanelHeader title="History" hint="Everything logged, newest first" />
-            <ol className="px-5 py-5">
-              {org.activities.map((a) => (
-                <TimelineItem key={a.id} a={a} workspaceId={workspaceId} orgId={org.id} contactName={contactName(a.contactId)} />
-              ))}
-            </ol>
-          </Panel>
+          {tab === 'discussion' ? (
+            <Discussion orgId={org.id} workspaceId={workspaceId} />
+          ) : (
+            <>
+              <Composer org={org} workspaceId={workspaceId} />
+              <Panel>
+                <PanelHeader title="History" hint="What happened, newest first" />
+                <ol className="px-5 py-5">
+                  {org.activities.map((a) => (
+                    <TimelineItem key={a.id} a={a} contactName={contactName(a.contactId)} />
+                  ))}
+                </ol>
+              </Panel>
+            </>
+          )}
         </div>
 
         <div className="grid content-start gap-6">
           <Panel>
-            <PanelHeader title="Looked after by" hint="The star is the lead" />
+            <PanelHeader title="Looked after by" hint="The star is the lead: they answer for it" />
             <div className="px-5 py-4">
               <AssigneePicker
                 members={members}
                 value={org.assignees.map((a) => a.userId)}
-                lead={lead}
+                lead={lead?.userId}
                 onChange={(ids, l) => void setAssignees({ workspaceId, id: org.id, userIds: ids, ...(l ? { leadId: l } : {}) })}
                 trigger={
                   <span className="flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-dashed border-border-strong px-2.5 py-1.5 text-sm text-muted hover:border-primary hover:text-base">

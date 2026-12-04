@@ -20,13 +20,13 @@ import {
   useMembersQuery,
   useOrganisationsQuery,
   useStagesQuery,
-  useUpdateOrganisationMutation,
   type Organisation,
   type Stage,
 } from '../crm.api';
 import CrmToolbar, { useCrmFilters } from '../components/CrmToolbar';
 import NewOrganisationModal from '../components/NewOrganisationModal';
 import { AssigneeStack, PriorityMark, relativeDue, StageDot, typeLabel } from '../components/parts';
+import { HealthBadges, useStageMove } from '../components/tasks';
 
 function OrgCard({ org, workspaceId, overlay }: { org: Organisation; workspaceId: string; overlay?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: org.id, data: { stageId: org.stageId } });
@@ -37,14 +37,18 @@ function OrgCard({ org, workspaceId, overlay }: { org: Organisation; workspaceId
       {...(overlay ? {} : attributes)}
       {...(overlay ? {} : listeners)}
       className={cn(
-        'group rounded-xl border border-border bg-bg-surface p-3 text-left transition-shadow',
-        overlay ? 'rotate-[1.5deg] shadow-[0_16px_40px_rgba(23,21,59,0.22)]' : 'hover:border-border-strong hover:shadow-[0_2px_8px_rgba(23,21,59,0.06)]',
+        'group rounded-xl border bg-bg-surface p-3 text-left transition-colors',
+        org.health?.flags.includes('overdue') ? 'border-danger/30' : org.health?.flags.includes('stale') ? 'border-warning/40' : 'border-border',
+        overlay ? 'rotate-[1.5deg] shadow-[0_12px_28px_rgba(0,0,0,0.16)]' : 'hover:border-border-strong',
         isDragging && !overlay && 'opacity-40'
       )}
     >
       <Link to={`/workspaces/${workspaceId}/crm/o/${org.id}`} className="block" draggable={false} onClick={(e) => isDragging && e.preventDefault()}>
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 text-sm font-semibold leading-snug text-base">{org.name}</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-snug text-base">
+            <HealthBadges health={org.health} compact />
+            <span className="min-w-0">{org.name}</span>
+          </p>
           <PriorityMark priority={org.priority} />
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
@@ -56,6 +60,8 @@ function OrgCard({ org, workspaceId, overlay }: { org: Organisation; workspaceId
           <AssigneeStack assignees={org.assignees} size={22} />
           {due ? (
             <span className={cn('text-[11px] font-medium', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-subtle')}>{due.label}</span>
+          ) : org.health?.flags.includes('no_next_step') ? (
+            <span className="text-[11px] font-medium text-warning">No next step</span>
           ) : null}
         </div>
       </Link>
@@ -110,7 +116,8 @@ export default function CrmPipelinePage() {
   const { data: stages = [] } = useStagesQuery(workspaceId);
   const { data: members = [] } = useMembersQuery(workspaceId);
   const { data: orgs = [], isLoading } = useOrganisationsQuery({ workspaceId, filters });
-  const [update] = useUpdateOrganisationMutation();
+  // Dropping into a stage asks for what it needs (a next step, or why it was lost).
+  const { move, dialog } = useStageMove(workspaceId, stages);
   // Cities to filter by: the ones the workspace's organisations are in.
   const { data: everyone = [] } = useOrganisationsQuery({ workspaceId });
   const cities = useMemo(() => [...new Set(everyone.map((o) => o.city).filter((c): c is string => !!c))].sort(), [everyone]);
@@ -131,13 +138,14 @@ export default function CrmPipelinePage() {
     const to = e.over?.id as string | undefined;
     const org = orgs.find((o) => o.id === e.active.id);
     if (!to || !org || org.stageId === to) return;
-    void update({ workspaceId, id: org.id, body: { stageId: to } });
+    void move(org, to);
   };
 
   const open = orgs.filter((o) => stages.find((s) => s.id === o.stageId)?.kind === 'open').length;
 
   return (
     <div className="flex h-full flex-col px-6 py-8">
+      {dialog}
       <CrmToolbar
         workspaceId={workspaceId}
         title="Pipeline"

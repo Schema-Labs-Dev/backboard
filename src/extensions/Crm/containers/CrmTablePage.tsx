@@ -17,6 +17,7 @@ import {
 import CrmToolbar, { useCrmFilters } from '../components/CrmToolbar';
 import NewOrganisationModal from '../components/NewOrganisationModal';
 import { AssigneePicker, AssigneeStack, PriorityMark, relativeDue, StageDot, timeAgo, typeLabel } from '../components/parts';
+import { HealthBadges, useStageMove } from '../components/tasks';
 
 type SortKey = 'name' | 'stage' | 'type' | 'tier' | 'city' | 'priority' | 'activity' | 'followUp';
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
@@ -33,6 +34,7 @@ export default function CrmTablePage() {
   const { data: everyone = [] } = useOrganisationsQuery({ workspaceId });
   const cities = useMemo(() => [...new Set(everyone.map((o) => o.city).filter((c): c is string => !!c))].sort(), [everyone]);
   const [setAssignees] = useSetAssigneesMutation();
+  const { move, dialog } = useStageMove(workspaceId, stages);
   const [creating, setCreating] = useState(false);
   // ⌘K "New …" lands here with ?new=1: open the dialog, then drop the flag.
   const [newParams, setNewParams] = useSearchParams();
@@ -85,6 +87,7 @@ export default function CrmTablePage() {
 
   return (
     <div className="px-6 py-8">
+      {dialog}
       <CrmToolbar
         workspaceId={workspaceId}
         title="Organisations"
@@ -107,7 +110,7 @@ export default function CrmTablePage() {
                 {th('tier', 'Tier')}
                 {th('priority', 'Priority')}
                 {th('city', 'City')}
-                {th('followUp', 'Next follow-up')}
+                {th('followUp', 'Next step')}
                 {th('activity', 'Last touch')}
               </tr>
             </thead>
@@ -122,6 +125,9 @@ export default function CrmTablePage() {
                         {o.name}
                       </Link>
                       {o.instagram ? <p className="truncate text-xs text-subtle">{o.instagram}</p> : null}
+                      <div className="mt-1">
+                        <HealthBadges health={o.health} />
+                      </div>
                     </td>
                     <td className="px-4 py-2.5">
                       <SelectMenu
@@ -129,7 +135,7 @@ export default function CrmTablePage() {
                         size="sm"
                         ariaLabel={`Stage for ${o.name}`}
                         value={o.stageId ?? ''}
-                        onChange={(v) => void update({ workspaceId, id: o.id, body: { stageId: v } })}
+                        onChange={(v) => void move(o, v)}
                         options={stages.map((st) => ({ value: st.id, label: st.name, leading: <StageDot stage={st} /> }))}
                         width={220}
                       />
@@ -159,7 +165,7 @@ export default function CrmTablePage() {
                       {due ? (
                         <span className={cn('text-xs font-medium', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-muted')}>{due.label}</span>
                       ) : (
-                        <span className="text-xs text-subtle">None</span>
+                        <span className={cn('text-xs', o.health?.flags.includes('no_next_step') ? 'font-medium text-warning' : 'text-subtle')}>None planned</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs text-subtle">{timeAgo(o.lastActivityAt ?? o.updatedAt)}</td>

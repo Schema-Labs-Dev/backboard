@@ -1,20 +1,22 @@
-// Next steps, overdue first: mine, or everyone's. Tick one off right here.
+// Tasks: what's next with every organisation, overdue first. Mine, the
+// whole team's, or one person's. Finishing one asks what happened.
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { CheckIcon } from '@heroicons/react/24/outline';
-import { Avatar, Page, PageHeader, Panel } from '~/common/components/ui';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Page, PageHeader, Panel } from '~/common/components/ui';
+import { SelectMenu } from '~/common/components/ui/menus';
 import { cn } from '~/common/utils/cn';
-import { useFollowUpsQuery, useUpdateActivityMutation, type FollowUp } from '../crm.api';
-import { personName, relativeDue } from '../components/parts';
+import { useMembersQuery, useTasksQuery, type Task } from '../crm.api';
+import { personName } from '../components/parts';
+import { TaskList } from '../components/tasks';
 
 const GROUPS = ['Overdue', 'Today', 'This week', 'Later', 'No date'] as const;
 type Group = (typeof GROUPS)[number];
 
-function groupOf(f: FollowUp): Group {
-  if (!f.dueAt) return 'No date';
+function groupOf(t: Task): Group {
+  if (!t.dueAt) return 'No date';
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  const days = Math.floor((new Date(f.dueAt).setHours(0, 0, 0, 0) - start.getTime()) / 864e5);
+  const days = Math.floor((new Date(t.dueAt).setHours(0, 0, 0, 0) - start.getTime()) / 864e5);
   if (days < 0) return 'Overdue';
   if (days === 0) return 'Today';
   if (days < 7) return 'This week';
@@ -23,85 +25,77 @@ function groupOf(f: FollowUp): Group {
 
 export default function CrmFollowUpsPage() {
   const { workspaceId = '' } = useParams<{ workspaceId: string }>();
-  const [owner, setOwner] = useState<'me' | 'all'>('me');
-  const { data = [], isLoading } = useFollowUpsQuery({ workspaceId, owner });
-  const [updateActivity] = useUpdateActivityMutation();
+  const [params, setParams] = useSearchParams();
+  const who = params.get('who') ?? 'me';
+  const status = params.get('status') === 'done' ? 'done' : 'open';
+  const { data: members = [] } = useMembersQuery(workspaceId);
+  const { data = [], isLoading } = useTasksQuery({ workspaceId, assignee: who, status });
+  const set = (k: string, v: string, fallback: string) => {
+    if (v === fallback) params.delete(k);
+    else params.set(k, v);
+    setParams(params, { replace: true });
+  };
+
   const groups = useMemo(() => {
-    const m = new Map<Group, FollowUp[]>(GROUPS.map((g) => [g, []]));
-    for (const f of data) m.get(groupOf(f))!.push(f);
+    const m = new Map<Group, Task[]>(GROUPS.map((g) => [g, []]));
+    for (const t of data) m.get(groupOf(t))!.push(t);
     return m;
   }, [data]);
+  const overdue = groups.get('Overdue')!.length;
 
   return (
     <Page>
       <PageHeader
-        title="Follow-ups"
-        description={isLoading ? 'Loading…' : data.length ? `${data.length} open, ${groups.get('Overdue')!.length} overdue` : 'Nothing waiting'}
+        title="Tasks"
+        description={isLoading ? 'Loading…' : status === 'done' ? `${data.length} finished` : `${data.length} open${overdue ? `, ${overdue} overdue` : ''}`}
         actions={
-          <div className="flex rounded-[12px] border border-border bg-bg-surface p-0.5">
-            {(['me', 'all'] as const).map((o) => (
-              <button
-                key={o}
-                type="button"
-                onClick={() => setOwner(o)}
-                className={cn('h-8 rounded-[10px] px-3 text-sm font-medium', owner === o ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base')}
-              >
-                {o === 'me' ? 'Mine' : 'Everyone'}
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="w-52">
+              <SelectMenu
+                ariaLabel="Whose tasks"
+                value={who}
+                onChange={(v) => set('who', v, 'me')}
+                options={[{ value: 'me', label: 'Mine' }, { value: 'all', label: 'Everyone' }, ...members.map((m) => ({ value: m.userId, label: personName(m) }))]}
+              />
+            </div>
+            <div className="flex rounded-[12px] border border-border bg-bg-surface p-0.5">
+              {(['open', 'done'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => set('status', s, 'open')}
+                  className={cn('h-8 rounded-[10px] px-3 text-[13px] font-semibold', status === s ? 'bg-bg-overlay text-base' : 'text-subtle hover:text-base')}
+                >
+                  {s === 'open' ? 'Open' : 'Finished'}
+                </button>
+              ))}
+            </div>
+          </>
         }
       />
-      <div className="grid gap-5">
-        {GROUPS.filter((g) => groups.get(g)!.length).map((g) => (
-          <Panel key={g} className={g === 'Overdue' ? 'border-danger/30' : undefined}>
-            <div className="flex items-center gap-2 border-b border-border px-5 py-3">
-              <h2 className={cn('text-sm font-semibold', g === 'Overdue' ? 'text-danger' : 'text-base')}>{g}</h2>
-              <span className="rounded-md bg-bg-sunken px-1.5 py-0.5 text-[11px] font-semibold text-subtle">{groups.get(g)!.length}</span>
-            </div>
-            <ul className="divide-y divide-border">
-              {groups.get(g)!.map((f) => {
-                const due = relativeDue(f.dueAt);
-                return (
-                  <li key={f.id} className="flex items-center gap-3 px-5 py-3">
-                    <button
-                      type="button"
-                      onClick={() => void updateActivity({ workspaceId, orgId: f.organisation.id, id: f.id, body: { done: true } })}
-                      aria-label="Mark as done"
-                      className="group flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border-strong hover:border-success hover:bg-success/10"
-                    >
-                      <CheckIcon className="h-3 w-3 text-success opacity-0 group-hover:opacity-100" strokeWidth={3} />
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-base">{f.nextStep ?? 'Follow up'}</p>
-                      <Link to={`/workspaces/${workspaceId}/crm/o/${f.organisation.id}`} className="text-xs text-subtle hover:text-primary">
-                        {f.organisation.name}
-                      </Link>
-                    </div>
-                    {owner === 'all' && f.owner ? (
-                      <span className="flex items-center gap-1.5 text-xs text-muted">
-                        <Avatar name={personName(f.owner)} src={f.owner.avatarUrl} size={20} />
-                        {personName(f.owner)}
-                      </span>
-                    ) : null}
-                    {due ? (
-                      <span className={cn('w-28 shrink-0 text-right text-xs font-semibold', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-muted')}>{due.label}</span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        ))}
-        {!isLoading && !data.length ? (
-          <Panel>
-            <div className="px-6 py-16 text-center">
-              <p className="text-sm font-semibold text-base">You're all caught up</p>
-              <p className="mt-1 text-sm text-subtle">Next steps you log on an organisation show up here.</p>
-            </div>
-          </Panel>
-        ) : null}
-      </div>
+
+      {status === 'done' ? (
+        <Panel>
+          <TaskList tasks={data} workspaceId={workspaceId} showOrganisation empty={<p className="px-5 py-12 text-center text-sm text-subtle">Nothing finished in the last while.</p>} />
+        </Panel>
+      ) : !isLoading && !data.length ? (
+        <Panel className="px-6 py-16 text-center">
+          <p className="text-sm font-semibold text-base">Nothing waiting</p>
+          <p className="mt-1 text-sm text-subtle">Tasks come from organisations: plan a next step on one, or when you move it along the pipeline.</p>
+        </Panel>
+      ) : (
+        <div className="grid gap-5">
+          {GROUPS.filter((g) => groups.get(g)!.length).map((g) => (
+            <Panel key={g} className={g === 'Overdue' ? 'border-danger/30' : undefined}>
+              <div className="flex items-center justify-between border-b border-border px-5 py-2.5">
+                <h2 className={cn('text-[13px] font-semibold', g === 'Overdue' ? 'text-danger' : 'text-base')}>{g}</h2>
+                <span className="text-xs text-subtle">{groups.get(g)!.length}</span>
+              </div>
+              <TaskList tasks={groups.get(g)!} workspaceId={workspaceId} showOrganisation />
+            </Panel>
+          ))}
+        </div>
+      )}
     </Page>
   );
 }

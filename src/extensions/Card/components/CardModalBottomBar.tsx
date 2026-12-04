@@ -109,40 +109,7 @@ const CardModalBottomBar = ({
     <div className="flex items-center justify-between px-4 py-2 border-t border-border bg-bg-surface/50 rounded-b-2xl flex-shrink-0">
       {/* Left side */}
       <div className="flex items-center gap-1">
-        {/* Power-ups popover */}
-        <div className="relative" ref={powerUps.ref}>
-          <button
-            type="button"
-            className={barButtonClass}
-            aria-expanded={powerUps.open}
-            aria-haspopup="true"
-            onClick={() => {
-              powerUps.setOpen((v) => !v);
-            }}
-          >
-            <PuzzlePieceIcon className="w-4 h-4" />
-            Power-ups
-            <ChevronUpIcon
-              className={`w-3 h-3 transition-transform ${powerUps.open ? '' : 'rotate-180'}`}
-            />
-          </button>
-          {powerUps.open && (
-            <div className="absolute bottom-full left-0 mb-1 z-10 w-56 rounded-xl bg-bg-surface border border-border shadow-lg p-2">
-              <CardPluginButtons
-                boardId={boardId}
-                cardId={cardId}
-                listId={listId}
-                {...(cardTitle !== undefined ? { cardTitle } : {})}
-                {...(listTitle !== undefined ? { listTitle } : {})}
-                {...(boardTitle !== undefined ? { boardTitle } : {})}
-                {...(cardAmount !== undefined ? { cardAmount } : {})}
-                {...(cardCurrency !== undefined ? { cardCurrency } : {})}
-                variant="sidebar"
-              />
-            </div>
-          )}
-        </div>
-
+        {/* Power-ups: hidden in Backboard (Chimedeck plugin menu). */}
         {/* Automations popover */}
         <div className="relative" ref={automations.ref}>
           <button

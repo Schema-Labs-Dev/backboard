@@ -9,6 +9,79 @@ export interface Stage {
   color: string;
   kind: StageKind;
   position: number;
+  /** Days without contact before an organisation here is "stale". */
+  rotDays: number | null;
+  /** Moving here asks for a next step. */
+  requiresNextStep: boolean;
+}
+
+export type HealthFlag = 'no_lead' | 'no_next_step' | 'stale' | 'overdue';
+export interface Health {
+  flags: HealthFlag[];
+  lastTouchAt: string | null;
+  nextTaskAt: string | null;
+  openTasks: number;
+  overdueTasks: number;
+  daysInStage: number | null;
+}
+
+export type TaskPriority = 'high' | 'normal' | 'low';
+export interface Task {
+  id: string;
+  organisationId: string;
+  organisation?: { id: string; name: string; stageId: string | null } | undefined;
+  contactId: string | null;
+  title: string;
+  notes: string | null;
+  dueAt: string | null;
+  priority: TaskPriority;
+  status: 'open' | 'done' | 'cancelled';
+  overdue: boolean;
+  escalated: boolean;
+  assignee: Person | null;
+  createdBy: Person | null;
+  completedBy: Person | null;
+  completedAt: string | null;
+  onTime: boolean | null;
+  outcome: string | null;
+  createdAt: string;
+}
+
+export interface NextStepInput {
+  title: string;
+  dueAt?: string | null;
+  assigneeId?: string;
+  priority?: TaskPriority;
+}
+
+export interface Comment {
+  id: string;
+  body: string;
+  author: Person | null;
+  mentions: string[];
+  createdAt: string;
+  editedAt: string | null;
+}
+
+export interface TeamRow {
+  person: Person | null;
+  role: string;
+  leads: number;
+  openTasks: number;
+  overdue: number;
+  dueThisWeek: number;
+  doneLast7: number;
+  onTimeRate: number | null;
+  loggedLast7: number;
+  lastLoggedAt: string | null;
+  staleOrgs: number;
+  noNextStep: number;
+}
+export interface AttentionRow extends Health {
+  id: string;
+  name: string;
+  stageId: string | null;
+  lead: Person | null;
 }
 
 export interface Person {
@@ -72,6 +145,8 @@ export interface Organisation extends OrganisationFields {
   contactCount: number;
   lastActivityAt: string | null;
   nextFollowUpAt: string | null;
+  health: Health | null;
+  lostReason: string | null;
 }
 
 export interface Contact {
@@ -86,7 +161,7 @@ export interface Contact {
   isPrimary: boolean;
 }
 
-export type ActivityKind = 'call' | 'whatsapp' | 'email' | 'meeting' | 'visit' | 'note' | 'stage_change' | 'created';
+export type ActivityKind = 'call' | 'whatsapp' | 'email' | 'meeting' | 'visit' | 'note' | 'stage_change' | 'created' | 'system';
 export interface Activity {
   id: string;
   kind: ActivityKind;
@@ -98,6 +173,7 @@ export interface Activity {
   contactId: string | null;
   actor: Person | null;
   owner: Person | null;
+  meta: Record<string, unknown> | null;
 }
 
 export interface LinkedCard {
@@ -117,6 +193,8 @@ export interface OrganisationDetail extends Omit<Organisation, 'contactCount' | 
   contacts: Contact[];
   activities: Activity[];
   cards: LinkedCard[];
+  tasks: Task[];
+  commentCount: number;
 }
 
 export interface FollowUp {
@@ -127,6 +205,9 @@ export interface FollowUp {
   loggedAt: string;
   owner: Person | null;
   organisation: { id: string; name: string; stageId: string | null };
+  priority?: TaskPriority;
+  overdue?: boolean;
+  escalated?: boolean;
 }
 
 export interface CrmSummary {
@@ -147,6 +228,7 @@ export interface OrganisationFilters {
   tier?: string;
   priority?: string;
   city?: string;
+  health?: string;
   archived?: boolean;
 }
 
@@ -173,7 +255,7 @@ export const crmApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Organisations', 'Organisation', 'Stages', 'FollowUps', 'Summary', 'Members'],
+  tagTypes: ['Organisations', 'Organisation', 'Stages', 'FollowUps', 'Summary', 'Members', 'Tasks', 'Comments', 'Team'],
   // Cached lists stay for five minutes after the last page using them goes.
   keepUnusedDataFor: 300,
   endpoints: (b) => ({
@@ -202,7 +284,10 @@ export const crmApi = createApi({
       transformResponse: (r: { data: OrganisationDetail }) => r.data,
       invalidatesTags: ['Organisations', 'Summary'],
     }),
-    updateOrganisation: b.mutation<OrganisationDetail, WithWs<{ id: string; body: Partial<OrganisationFields> & { archived?: boolean } }>>({
+    updateOrganisation: b.mutation<
+      OrganisationDetail,
+      WithWs<{ id: string; body: Partial<OrganisationFields> & { archived?: boolean; nextStep?: NextStepInput; lostReason?: string } }>
+    >({
       query: ({ workspaceId, id, body }) => ({ url: `/workspaces/${workspaceId}/crm/organisations/${id}`, method: 'PATCH', body }),
       transformResponse: (r: { data: OrganisationDetail }) => r.data,
       // A stage move shows on every cached list at once; undone if it fails.
@@ -225,7 +310,7 @@ export const crmApi = createApi({
           patches.forEach((p) => p.undo());
         }
       },
-      invalidatesTags: ['Organisations', 'Summary', 'FollowUps'],
+      invalidatesTags: (_r, _e, a) => ['Organisations', 'Summary', 'FollowUps', 'Tasks', 'Team', { type: 'Organisation', id: a.id }],
     }),
     deleteOrganisation: b.mutation<void, WithWs<{ id: string }>>({
       query: ({ workspaceId, id }) => ({ url: `/workspaces/${workspaceId}/crm/organisations/${id}`, method: 'DELETE' }),
@@ -272,6 +357,52 @@ export const crmApi = createApi({
       transformResponse: (r: { data: FollowUp[] }) => r.data,
       providesTags: ['FollowUps'],
     }),
+    tasks: b.query<Task[], WithWs<{ assignee?: string; status?: 'open' | 'done' | 'all'; organisationId?: string }>>({
+      query: ({ workspaceId, assignee = 'me', status = 'open', organisationId }) =>
+        `/workspaces/${workspaceId}/crm/tasks?assignee=${encodeURIComponent(assignee)}&status=${status}${organisationId ? `&organisationId=${organisationId}` : ''}`,
+      transformResponse: (r: { data: Task[] }) => r.data,
+      providesTags: ['Tasks'],
+    }),
+    createTask: b.mutation<Task, WithWs<{ orgId: string; body: NextStepInput & { notes?: string; contactId?: string } }>>({
+      query: ({ workspaceId, orgId, body }) => ({ url: `/workspaces/${workspaceId}/crm/organisations/${orgId}/tasks`, method: 'POST', body }),
+      transformResponse: (r: { data: Task }) => r.data,
+      invalidatesTags: (_r, _e, a) => ['Tasks', 'FollowUps', 'Summary', 'Team', 'Organisations', { type: 'Organisation', id: a.orgId }],
+    }),
+    updateTask: b.mutation<
+      Task,
+      WithWs<{
+        orgId: string;
+        id: string;
+        body: Partial<{ title: string; dueAt: string | null; priority: TaskPriority; notes: string; assigneeId: string; reason: string; status: 'done' | 'open' | 'cancelled'; outcome: string; logAs: string; next: NextStepInput }>;
+      }>
+    >({
+      query: ({ workspaceId, id, body }) => ({ url: `/workspaces/${workspaceId}/crm/tasks/${id}`, method: 'PATCH', body }),
+      transformResponse: (r: { data: Task }) => r.data,
+      invalidatesTags: (_r, _e, a) => ['Tasks', 'FollowUps', 'Summary', 'Team', 'Organisations', { type: 'Organisation', id: a.orgId }],
+    }),
+    deleteTask: b.mutation<void, WithWs<{ orgId: string; id: string }>>({
+      query: ({ workspaceId, id }) => ({ url: `/workspaces/${workspaceId}/crm/tasks/${id}`, method: 'DELETE' }),
+      invalidatesTags: (_r, _e, a) => ['Tasks', 'FollowUps', 'Team', 'Organisations', { type: 'Organisation', id: a.orgId }],
+    }),
+    comments: b.query<Comment[], WithWs<{ orgId: string }>>({
+      query: ({ workspaceId, orgId }) => `/workspaces/${workspaceId}/crm/organisations/${orgId}/comments`,
+      transformResponse: (r: { data: Comment[] }) => r.data,
+      providesTags: (_r, _e, a) => [{ type: 'Comments', id: a.orgId }],
+    }),
+    createComment: b.mutation<Comment, WithWs<{ orgId: string; body: string }>>({
+      query: ({ workspaceId, orgId, body }) => ({ url: `/workspaces/${workspaceId}/crm/organisations/${orgId}/comments`, method: 'POST', body: { body } }),
+      transformResponse: (r: { data: Comment }) => r.data,
+      invalidatesTags: (_r, _e, a) => [{ type: 'Comments', id: a.orgId }, { type: 'Organisation', id: a.orgId }],
+    }),
+    deleteComment: b.mutation<void, WithWs<{ orgId: string; id: string }>>({
+      query: ({ workspaceId, id }) => ({ url: `/workspaces/${workspaceId}/crm/comments/${id}`, method: 'DELETE' }),
+      invalidatesTags: (_r, _e, a) => [{ type: 'Comments', id: a.orgId }, { type: 'Organisation', id: a.orgId }],
+    }),
+    team: b.query<{ members: TeamRow[]; attention: AttentionRow[] }, string>({
+      query: (ws) => `/workspaces/${ws}/crm/team`,
+      transformResponse: (r: { data: { members: TeamRow[]; attention: AttentionRow[] } }) => r.data,
+      providesTags: ['Team'],
+    }),
     summary: b.query<CrmSummary, string>({
       query: (ws) => `/workspaces/${ws}/crm/summary`,
       transformResponse: (r: { data: CrmSummary }) => r.data,
@@ -281,9 +412,9 @@ export const crmApi = createApi({
       query: ({ workspaceId, ...body }) => ({ url: `/workspaces/${workspaceId}/crm/stages`, method: 'POST', body }),
       invalidatesTags: ['Stages', 'Summary'],
     }),
-    updateStage: b.mutation<{ id: string }, WithWs<{ id: string; name?: string; color?: string; kind?: StageKind }>>({
+    updateStage: b.mutation<{ id: string }, WithWs<{ id: string; name?: string; color?: string; kind?: StageKind; rotDays?: number | null; requiresNextStep?: boolean }>>({
       query: ({ workspaceId, id, ...body }) => ({ url: `/workspaces/${workspaceId}/crm/stages/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['Stages', 'Summary'],
+      invalidatesTags: ['Stages', 'Summary', 'Organisations', 'Team'],
     }),
     reorderStages: b.mutation<string[], WithWs<{ stageIds: string[] }>>({
       query: ({ workspaceId, stageIds }) => ({ url: `/workspaces/${workspaceId}/crm/stages/order`, method: 'PUT', body: { stageIds } }),
@@ -321,6 +452,14 @@ export const {
   useDeleteActivityMutation,
   useFollowUpsQuery,
   useSummaryQuery,
+  useTasksQuery,
+  useCreateTaskMutation,
+  useUpdateTaskMutation,
+  useDeleteTaskMutation,
+  useCommentsQuery,
+  useCreateCommentMutation,
+  useDeleteCommentMutation,
+  useTeamQuery,
   useCreateStageMutation,
   useUpdateStageMutation,
   useReorderStagesMutation,

@@ -347,7 +347,7 @@ const CardModal = ({
           {/* Visually-hidden title for screen-reader accessibility (Radix requirement) */}
           <Dialog.Title className="sr-only">Card: {card.title}</Dialog.Title>
           <div
-            className="bg-bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-5xl mx-auto flex flex-col max-h-[calc(100vh-5rem)]"
+            className="bg-bg-surface border border-border rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.18)] w-full max-w-[1080px] mx-auto flex flex-col max-h-[calc(100vh-5rem)]"
             data-card-modal-content="true"
           >
             <input
@@ -382,17 +382,20 @@ const CardModal = ({
             )}
 
             {/* Header */}
-            <div className="flex items-start gap-2 p-5 pb-2">
+            <div className="flex items-start gap-2 px-6 pb-3 pt-5">
               <div className="flex-1 min-w-0">
-                <CardTitle title={card.title} onSave={onTitleSave} disabled={isReadOnly} />
-                <p className="mt-1 text-xs text-subtle px-2">
-                  in list <span className="text-link font-medium">{listTitle}</span> · {boardTitle}
+                {/* Where it lives, then what it is. */}
+                <p className="mb-1 flex items-center gap-1.5 px-2 text-[12px] font-medium text-subtle">
+                  <span className="truncate">{boardTitle}</span>
+                  <span aria-hidden="true">›</span>
+                  <span className="inline-flex items-center rounded-md bg-bg-overlay px-1.5 py-0.5 text-[12px] font-semibold text-base">{listTitle}</span>
                 </p>
+                <CardTitle title={card.title} onSave={onTitleSave} disabled={isReadOnly} />
               </div>
               <div className="relative" ref={coverMenuRef}>
                 <button
                   type="button"
-                  className="rounded-lg px-2.5 py-2 text-sm text-muted hover:bg-bg-overlay hover:text-base transition-colors disabled:opacity-40"
+                  className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted hover:bg-bg-overlay hover:text-base transition-colors disabled:opacity-40"
                   onClick={() => {
                     setCoverMenuOpen((openState) => !openState);
                   }}
@@ -511,7 +514,7 @@ const CardModal = ({
             </div>
 
             {/* Metadata strip — labels, members, dates */}
-            <div className="px-5 pb-2">
+            <div className="mx-6 mb-3 rounded-xl border border-border px-4 py-3">
               <CardMetaStrip
                 labels={labels}
                 allLabels={allLabels}
@@ -565,7 +568,7 @@ const CardModal = ({
               <ResizablePanels
                 className="flex-1 min-h-0"
                 left={
-                  <div className="h-full min-h-0 p-5 pt-3 pr-3 space-y-6">
+                  <div className="h-full min-h-0 px-6 pb-6 pt-3 pr-4 space-y-7">
                     <CardDescriptionTiptap
                       boardId={boardId}
                       cardId={card.id}
@@ -622,7 +625,7 @@ const CardModal = ({
                   </div>
                 }
                 right={
-                  <div className="h-full min-h-0 p-5 pt-3 pl-3 border-l border-gray-100">
+                  <div className="h-full min-h-0 bg-bg-overlay/30 p-5 pt-3 pl-4">
                     <ActivityFeed
                       boardId={boardId}
                       cardId={card.id}

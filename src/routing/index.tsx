@@ -137,6 +137,7 @@ const CrmPipelinePage = lazyPage(() => import('~/extensions/Crm/containers/CrmPi
 const CrmTablePage = lazyPage(() => import('~/extensions/Crm/containers/CrmTablePage'));
 const CrmOrganisationPage = lazyPage(() => import('~/extensions/Crm/containers/CrmOrganisationPage'));
 const CrmFollowUpsPage = lazyPage(() => import('~/extensions/Crm/containers/CrmFollowUpsPage'));
+const CrmTeamPage = lazyPage(() => import('~/extensions/Crm/containers/CrmTeamPage'));
 
 // Lazy-loaded only when the flag is enabled — avoids bundling in production builds.
 const DesignSystemPage = config.designSystemEnabled
@@ -189,6 +190,7 @@ export default function AppRouter() {
                 <Route path="/workspaces/:workspaceId/crm/table" element={<CrmTablePage />} />
                 <Route path="/workspaces/:workspaceId/crm/o/:orgId" element={<CrmOrganisationPage />} />
                 <Route path="/workspaces/:workspaceId/crm/follow-ups" element={<CrmFollowUpsPage />} />
+                <Route path="/workspaces/:workspaceId/crm/team" element={<CrmTeamPage />} />
               </Route>
               <Route path="/b/:boardId/:slug?" element={<BoardPage />} />
               <Route path="/b/:boardId/e/state" element={<StateTransitionsEditorPage />} />

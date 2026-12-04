@@ -11,7 +11,8 @@ import { selectAuthUser } from '~/extensions/Auth/duck/authDuck';
 import { fetchBoardsThunk, visibleBoardsSelector } from '~/extensions/Board/containers/BoardListPage/BoardListPage.duck';
 import { boardShortId, boardTone, boardWorkspaceId } from '~/extensions/Board/api';
 import { useWorkspaceModules } from '~/extensions/Workspace/workspaceTypes';
-import { useFollowUpsQuery, useSummaryQuery, useUpdateActivityMutation } from '../crm.api';
+import { useSummaryQuery, useTasksQuery } from '../crm.api';
+import { TaskList } from '../components/tasks';
 import { relativeDue, StageDot } from '../components/parts';
 
 function greeting() {
@@ -37,8 +38,7 @@ export default function HomePage() {
   // Workspaces without the CRM (engineering, product…) get a boards-first Home.
   const crm = useWorkspaceModules().crm;
   const { data: summary } = useSummaryQuery(workspaceId, { skip: !crm });
-  const { data: followUps = [] } = useFollowUpsQuery({ workspaceId, owner: 'me' }, { skip: !crm });
-  const [updateActivity] = useUpdateActivityMutation();
+  const { data: myTasks = [] } = useTasksQuery({ workspaceId, assignee: 'me' }, { skip: !crm });
 
   useEffect(() => {
     if (workspaceId) void dispatch(fetchBoardsThunk({ workspaceId }));
@@ -99,7 +99,7 @@ export default function HomePage() {
         <>
           <Panel className="mb-6">
             <div className="grid grid-cols-2 divide-x divide-y divide-border lg:grid-cols-4 lg:divide-y-0">
-              <Stat label="My follow-ups" value={summary?.myOpenFollowUps ?? '–'} hint="Open next steps" />
+              <Stat label="My tasks" value={summary?.myOpenFollowUps ?? '–'} hint="Open, with me as owner" />
               <Stat label="Overdue" value={summary?.overdueFollowUps ?? '–'} hint="Across the team" tone="red" />
               <Stat label="In the pipeline" value={inPlay} hint={`${won} won so far`} />
               <Stat label="This week" value={summary ? summary.loggedThisWeek : '–'} hint={summary ? `logged, ${summary.movedThisWeek} stage moves` : undefined} />
@@ -109,7 +109,7 @@ export default function HomePage() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
             <Panel>
               <PanelHeader
-                title="My follow-ups"
+                title="My tasks"
                 hint="Overdue first"
                 actions={
                   <Link to={`/workspaces/${workspaceId}/crm/follow-ups`} className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
@@ -117,36 +117,7 @@ export default function HomePage() {
                   </Link>
                 }
               />
-              {followUps.length ? (
-                <ul className="divide-y divide-border">
-                  {followUps.slice(0, 8).map((f) => {
-                    const due = relativeDue(f.dueAt);
-                    return (
-                      <li key={f.id} className="flex items-center gap-3 px-5 py-3">
-                        <button
-                          type="button"
-                          onClick={() => void updateActivity({ workspaceId, orgId: f.organisation.id, id: f.id, body: { done: true } })}
-                          aria-label="Mark as done"
-                          className="group flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border-strong hover:border-success hover:bg-success/10"
-                        >
-                          <CheckIcon className="h-3 w-3 text-success opacity-0 group-hover:opacity-100" strokeWidth={3} />
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-base">{f.nextStep ?? 'Follow up'}</p>
-                          <Link to={`/workspaces/${workspaceId}/crm/o/${f.organisation.id}`} className="text-xs text-subtle hover:text-primary">
-                            {f.organisation.name}
-                          </Link>
-                        </div>
-                        {due ? (
-                          <span className={cn('shrink-0 text-xs font-semibold', due.tone === 'red' ? 'text-danger' : due.tone === 'amber' ? 'text-warning' : 'text-muted')}>{due.label}</span>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="px-5 py-10 text-center text-sm text-subtle">Nothing waiting on you.</p>
-              )}
+              <TaskList tasks={myTasks.slice(0, 8)} workspaceId={workspaceId} showOrganisation empty={<p className="px-5 py-10 text-center text-sm text-subtle">Nothing waiting on you.</p>} />
             </Panel>
 
             <div className="grid content-start gap-6">
