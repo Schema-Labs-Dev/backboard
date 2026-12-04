@@ -4,6 +4,7 @@
 // WHY singleton: one physical WebSocket per browser tab is enough; all Redux
 // middleware and React hooks share the same connection object.
 
+import { apiClient, getAccessToken } from '../../../common/api/client';
 export type WsEventHandler = (event: RealtimeEvent) => void;
 
 export interface RealtimeEvent {
@@ -141,6 +142,9 @@ class RealtimeSocket {
   // ---------- Internal ----------
 
   private _open() {
+    // A token handed over at connect() expires or is replaced at sign-in; always
+    // use the current one, or every reconnect is refused ("Reconnecting…" forever).
+    this.token = getAccessToken() ?? this.token;
     if (!this.token || this.connectionRefCount === 0) return;
     if (
       this.ws &&
@@ -225,6 +229,12 @@ class RealtimeSocket {
         return;
       }
       this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);
+      // After two refusals the token is likely stale: one authenticated call
+      // lets the API client refresh it, then reconnect with the new one.
+      if (this.failedAttempts >= 2) {
+        void apiClient.get('/users/me').catch(() => undefined).finally(() => this._open());
+        return;
+      }
       this._open();
     }, this.backoffMs);
   }

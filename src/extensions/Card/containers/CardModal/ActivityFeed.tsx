@@ -13,6 +13,7 @@ import type { ActivityData } from '../../slices/cardDetailSlice';
 import type { CommentData } from '../../api/cardDetail';
 import { ActivityEventRenderer, isRichEventType } from '~/extensions/CardActivity';
 import translations from '../../translations/en.json';
+import { initials as toInitials } from '../../../../common/utils/initials';
 
 interface BoardMember {
   id: string;
@@ -78,10 +79,7 @@ function avatarColor(userId: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
 }
 function getInitials(name: string | null | undefined, email: string): string {
-  const source = name || email || '?';
-  const parts = source.split(/[\s@.]/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase();
+  return toInitials(name || email);
 }
 
 function buildBoardProps(boardId?: string): { boardId: string } | Record<string, never> {

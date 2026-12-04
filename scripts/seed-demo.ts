@@ -23,7 +23,11 @@ const PASSWORD = process.env.SEED_PASSWORD ?? randomBytes(9).toString('base64url
 const DEMO = 'Evoke';
 const DAY = 864e5;
 const ago = (days: number, hour = 10) => new Date(Date.now() - days * DAY + (hour - 12) * 36e5).toISOString();
-const ahead = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+const dueOn = (days: number) => {
+  const d = new Date(Date.now() + days * DAY);
+  d.setUTCHours(15, 0, 0, 0);
+  return d.toISOString();
+};
 const pick = <T>(list: T[], i: number) => list[i % list.length]!;
 
 // ── People ─────────────────────────────────────────────────────────────────
@@ -63,7 +67,13 @@ async function ensurePeople() {
     if (existing) await db('users').where({ id }).update({ name: p.name, password_hash: hash, email_verified: true });
     else await db('users').insert({ id, name: p.name, email: p.email, password_hash: hash, email_verified: true, created_at: new Date() });
     ids.set(p.key, id);
-    const t = await fetch(`${BASE}/api/v1/auth/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: p.email, password: PASSWORD }) }).then((r) => r.json());
+    let t: any;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const r = await fetch(`${BASE}/api/v1/auth/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: p.email, password: PASSWORD }) });
+      if (r.status !== 429) { t = await r.json(); break; }
+      await new Promise((ok) => setTimeout(ok, 5000)); // sign-in is rate limited
+    }
+    if (!t?.data?.accessToken) throw new Error(`Could not sign in as ${p.email}`);
     tokens.set(p.key, t.data.accessToken);
   }
 }
@@ -137,7 +147,7 @@ async function seedCrm(ws: string) {
       notes: `First move: ${o.first}`,
       source: pick(['Instagram', 'Ticketing sites', 'Referral', 'Facebook events', 'Web research'], i),
       assigneeIds: helpers.map((k) => ids.get(k)),
-      ...(target === 'New' && i % 3 === 0 ? {} : { nextStep: { title: o.first.split(':')[0]!.slice(0, 80), dueAt: i % 5 === 0 ? ago(3 + (i % 4)) : ahead(1 + (i % 6)), assigneeId: ids.get(owner) } }),
+      ...(target === 'New' && i % 3 === 0 ? {} : { nextStep: { title: o.first.split(':')[0]!.slice(0, 80), dueAt: i % 5 === 0 ? dueOn(-(3 + (i % 4))) : dueOn(1 + (i % 6)), assigneeId: ids.get(owner) } }),
     });
     made++;
     // People there.
@@ -155,7 +165,7 @@ async function seedCrm(ws: string) {
     if (target !== 'New') {
       const body: Record<string, unknown> = { stageId: stage(target).id };
       if (target === 'Lost') body.lostReason = 'Went with their current ticketing platform this season';
-      else if (target !== 'Won') body.nextStep = { title: target === 'Meeting' ? 'Prepare the demo and fee sheet' : target === 'Onboarding' ? 'Set up their first event on Evoke' : 'Follow up on the proposal', dueAt: i % 3 === 0 ? ago(2) : ahead(2 + (i % 5)), assigneeId: ids.get(owner) };
+      else if (target !== 'Won') body.nextStep = { title: target === 'Meeting' ? 'Prepare the demo and fee sheet' : target === 'Onboarding' ? 'Set up their first event on Evoke' : 'Follow up on the proposal', dueAt: i % 3 === 0 ? dueOn(-2) : dueOn(2 + (i % 5)), assigneeId: ids.get(owner) };
       await api(owner, 'PATCH', `/workspaces/${ws}/crm/organisations/${org.id}`, body);
     }
     // Team discussion on some.
@@ -173,16 +183,25 @@ async function seedCrm(ws: string) {
 }
 
 // ── Boards ─────────────────────────────────────────────────────────────────
-async function seedBoard(ws: string, who: Key, title: string, lists: { title: string; cards: { title: string; due?: number; members?: Key[]; desc?: string }[] }[]) {
+const LABEL_COLORS: Record<string, string> = { red: '#E5484D', orange: '#F76B15', yellow: '#FFC53D', green: '#30A46C', blue: '#3E63DD', purple: '#8E4EC6', pink: '#D6409F', gray: '#8B8D98' };
+type CardSeed = { title: string; due?: number; members?: Key[]; desc?: string; labels?: string[] };
+async function seedBoard(ws: string, who: Key, title: string, labels: Record<string, keyof typeof LABEL_COLORS>, lists: { title: string; cards: CardSeed[] }[]) {
   const board = await api(who, 'POST', `/workspaces/${ws}/boards`, { title });
+  const labelIds = new Map<string, string>();
+  for (const [name, color] of Object.entries(labels)) {
+    // Labels need a workspace admin; the owner makes them.
+    const l = await api('admin', 'POST', `/workspaces/${ws}/labels`, { boardId: board.id, name, color: LABEL_COLORS[color] });
+    labelIds.set(name, l.id);
+  }
   let cards = 0;
   for (const l of lists) {
     const list = await api(who, 'POST', `/boards/${board.id}/lists`, { title: l.title });
     for (const c of l.cards) {
       const card = await api(who, 'POST', `/lists/${list.id}/cards`, { title: c.title, ...(c.desc ? { description: c.desc } : {}) });
       cards++;
-      if (c.due !== undefined) await api(who, 'PATCH', `/cards/${card.id}`, { due_date: c.due < 0 ? ago(-c.due) : ahead(c.due) });
+      if (c.due !== undefined) await api(who, 'PATCH', `/cards/${card.id}`, { due_date: dueOn(c.due) });
       for (const m of c.members ?? []) await api(who, 'POST', `/cards/${card.id}/members`, { userId: ids.get(m) }).catch(() => undefined);
+      for (const name of c.labels ?? []) if (labelIds.has(name)) await api(who, 'POST', `/cards/${card.id}/labels`, { labelId: labelIds.get(name) });
     }
   }
   return cards;
@@ -225,33 +244,89 @@ async function main() {
   if (existing) {
     console.log(`Demo workspace already exists (${existing.id}); accounts refreshed only.`);
   } else {
-    const company = await api('admin', 'POST', '/workspaces', { name: DEMO, type: 'company' });
-    const eng = await api('admin', 'POST', '/workspaces', { name: 'Engineering', type: 'engineering' });
-    const ops = await api('admin', 'POST', '/workspaces', { name: 'Operations', type: 'operations' });
-    await addMembers(company.id, { joshua: 'ADMIN', emmanueln: 'MEMBER', benji: 'MEMBER', victoria: 'MEMBER', emmanuelh: 'MEMBER', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER' });
-    await addMembers(eng.id, { emmanuelh: 'ADMIN', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER', joshua: 'VIEWER' });
-    await addMembers(ops.id, { joshua: 'ADMIN', benji: 'MEMBER', victoria: 'MEMBER', emmanueln: 'MEMBER' });
+    const ws = async (name: string, type: string, modules?: Record<string, boolean>) => {
+      const w = await api('admin', 'POST', '/workspaces', { name, type });
+      if (modules) await api('admin', 'PATCH', `/workspaces/${w.id}`, { modules });
+      return w.id as string;
+    };
+    const company = await ws(DEMO, 'company', { crm: false, qa: false, sprints: false });
+    const sales = await ws('Sales & Partnerships', 'sales');
+    const eng = await ws('Engineering', 'engineering');
+    const product = await ws('Product', 'product', { qa: false });
+    const ops = await ws('Operations', 'operations');
+    const mkt = await ws('Marketing', 'marketing');
+    await addMembers(company, { joshua: 'ADMIN', emmanueln: 'MEMBER', benji: 'MEMBER', victoria: 'MEMBER', emmanuelh: 'MEMBER', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER' });
+    await addMembers(sales, { joshua: 'ADMIN', emmanueln: 'MEMBER', benji: 'MEMBER', victoria: 'MEMBER' });
+    await addMembers(eng, { emmanuelh: 'ADMIN', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER', joshua: 'VIEWER' });
+    await addMembers(product, { andre: 'ADMIN', emmanuelh: 'MEMBER', joshua: 'MEMBER', bernard: 'MEMBER' });
+    await addMembers(ops, { benji: 'ADMIN', joshua: 'MEMBER', victoria: 'MEMBER', emmanueln: 'MEMBER' });
+    await addMembers(mkt, { victoria: 'ADMIN', emmanueln: 'MEMBER', joshua: 'MEMBER' });
 
-    const orgs = await seedCrm(company.id);
-    const c1 = await seedBoard(company.id, 'emmanueln', 'Partnerships', [
-      { title: 'Ideas', cards: [{ title: 'Creator promo-code programme', members: ['victoria'] }, { title: 'Radio "on Evoke this weekend" segment' }] },
-      { title: 'In progress', cards: [{ title: 'Venue partner pack v2', due: 3, members: ['benji'] }, { title: 'Brewery house-nights proposal', due: -2, members: ['emmanueln'] }] },
-      { title: 'Done', cards: [{ title: 'Fee sheet for agencies' }] },
+    const orgs = await seedCrm(sales);
+    let cards = 0;
+    cards += await seedBoard(company, 'joshua', 'Company priorities · Q1 2027', { Growth: 'green', Product: 'blue', Money: 'yellow', Team: 'purple' }, [
+      { title: 'Now', cards: [
+        { title: 'Host facelift launch in February', due: 60, members: ['emmanuelh', 'andre'], labels: ['Product'] },
+        { title: '50 venues on Evoke by end of Q1', due: 90, members: ['benji'], labels: ['Growth'] },
+        { title: 'Same-day payouts for every organiser', members: ['emmanuelh'], labels: ['Money', 'Product'] },
+      ] },
+      { title: 'Next', cards: [
+        { title: 'Copperbelt expansion: Kitwe and Ndola', members: ['benji', 'emmanueln'], labels: ['Growth'] },
+        { title: 'Creator programme with tracked links', members: ['victoria'], labels: ['Growth'] },
+      ] },
+      { title: 'Later', cards: [{ title: 'Seated events and table plans', labels: ['Product'] }, { title: 'Second payments provider as a fallback', labels: ['Money'] }] },
+      { title: 'Done', cards: [{ title: 'December payout outage review', labels: ['Money'] }, { title: 'Backboard for the whole team', members: ['emmanuelh'], labels: ['Team'] }] },
     ]);
-    const c2 = await seedBoard(eng.id, 'emmanuelh', 'Host app sprint 13', [
-      { title: 'Backlog', cards: [{ title: 'Offline scanning queue' }, { title: 'Organiser payouts history screen' }, { title: 'Dark mode for the host app' }] },
-      { title: 'To do', cards: [{ title: 'Fix ticket scan latency on Android', due: 2, members: ['andre'] }, { title: 'Refund flow for cancelled events', due: 5 }] },
-      { title: 'In progress', cards: [{ title: 'Mobile money checkout retries', due: 1, members: ['andre'], desc: 'Retry the provider status check before marking a payment failed.' }, { title: 'Seat maps for the jazz society', members: ['tyrique'] }] },
-      { title: 'In review', cards: [{ title: 'Guest checkout: phone validation', members: ['bernard'] }] },
-      { title: 'Done', cards: [{ title: 'Ticket email template refresh' }, { title: 'Crash on back from ticket screen', members: ['bernard'] }] },
+    cards += await seedBoard(company, 'joshua', 'Hiring', { Engineering: 'blue', Sales: 'green', Operations: 'orange' }, [
+      { title: 'Open roles', cards: [{ title: 'Field sales: Copperbelt', labels: ['Sales'] }, { title: 'Door and events crew lead', labels: ['Operations'] }] },
+      { title: 'Interviewing', cards: [{ title: 'Mobile engineer (React Native)', due: 6, members: ['emmanuelh'], labels: ['Engineering'] }] },
+      { title: 'Offer out', cards: [{ title: 'Partnerships associate', due: 3, members: ['joshua'], labels: ['Sales'] }] },
+      { title: 'Joined', cards: [{ title: 'QA tester', members: ['bernard'], labels: ['Engineering'] }] },
     ]);
-    const c3 = await seedBoard(ops.id, 'joshua', 'December events', [
-      { title: 'Planning', cards: [{ title: 'New Year party: door staff and scanners', due: 20, members: ['benji'] }, { title: 'Comedy night: venue walkthrough', due: 6 }] },
-      { title: 'This week', cards: [{ title: 'Print wristbands for the jazz evening', due: 2, members: ['benji'] }, { title: 'Brief door team on mobile money at the gate', due: -1 }] },
-      { title: 'Done', cards: [{ title: 'Kitwe show settlement' }] },
+    cards += await seedBoard(sales, 'emmanueln', 'Partnerships', { Brand: 'pink', Venue: 'orange', Creator: 'purple', Media: 'blue' }, [
+      { title: 'Ideas', cards: [{ title: 'Creator promo-code programme', members: ['victoria'], labels: ['Creator'] }, { title: 'Radio "on Evoke this weekend" segment', labels: ['Media'] }] },
+      { title: 'In progress', cards: [
+        { title: 'Venue partner pack v2', due: 3, members: ['benji'], labels: ['Venue'], desc: 'One page for venue managers: free scanning, mobile money at the door, payouts the same day.' },
+        { title: 'Brewery house-nights proposal', due: -2, members: ['emmanueln'], labels: ['Brand'] },
+        { title: 'Agency fee sheet for brand launches', due: 5, members: ['emmanueln'], labels: ['Brand'] },
+      ] },
+      { title: 'Done', cards: [{ title: 'Fee sheet for promoters', labels: ['Venue'] }, { title: 'Partner deck v1', members: ['joshua'] }] },
     ]);
-    const builds = await seedQa(eng.id);
-    console.log(`Seeded: ${orgs} organisations, ${c1 + c2 + c3} cards on 3 boards, ${builds} QA builds.`);
+    cards += await seedBoard(eng, 'emmanuelh', 'Host app sprint 13', { Bug: 'red', Feature: 'blue', Payments: 'yellow', Android: 'green', iOS: 'gray' }, [
+      { title: 'Backlog', cards: [{ title: 'Offline scanning queue', labels: ['Feature'] }, { title: 'Organiser payouts history screen', labels: ['Feature', 'Payments'] }, { title: 'Dark mode for the host app', labels: ['Feature'] }] },
+      { title: 'To do', cards: [{ title: 'Ticket scan is slow on older Android phones', due: 2, members: ['andre'], labels: ['Bug', 'Android'] }, { title: 'Refunds for cancelled events', due: 5, labels: ['Feature', 'Payments'] }] },
+      { title: 'In progress', cards: [
+        { title: 'Retry mobile money status before failing a payment', due: 1, members: ['andre'], labels: ['Payments'], desc: 'Ask the provider for the final status before marking a payment failed.' },
+        { title: 'Seat maps for seated events', members: ['tyrique'], labels: ['Feature'] },
+      ] },
+      { title: 'In review', cards: [{ title: 'Guest checkout: phone number validation', members: ['tyrique', 'bernard'], labels: ['Bug'] }] },
+      { title: 'Done', cards: [{ title: 'Ticket email template refresh', labels: ['Feature'] }, { title: 'Crash going back from the ticket screen', members: ['bernard'], labels: ['Bug', 'iOS'] }] },
+    ]);
+    cards += await seedBoard(eng, 'emmanuelh', 'Bugs from QA', { Urgent: 'red', High: 'orange', Medium: 'yellow', Low: 'gray' }, [
+      { title: 'New', cards: [{ title: 'Spinner keeps going after a successful payment', members: ['bernard'], labels: ['Urgent'] }, { title: 'Wrong total on the confirmation sheet', labels: ['High'] }] },
+      { title: 'Fixing', cards: [{ title: 'Button needs two taps on first open', members: ['andre'], labels: ['Medium'] }] },
+      { title: 'Fixed, needs QA', cards: [{ title: 'Event date cut off on small phones', members: ['tyrique'], labels: ['Low'] }] },
+    ]);
+    cards += await seedBoard(product, 'andre', 'Roadmap 2027', { Attendee: 'blue', Host: 'purple', Payments: 'yellow', Platform: 'gray' }, [
+      { title: 'Exploring', cards: [{ title: 'Group tickets and splitting the bill', labels: ['Attendee', 'Payments'] }, { title: 'Organiser analytics: who came back', labels: ['Host'] }] },
+      { title: 'Planned', cards: [{ title: 'Rotating QR on tickets', labels: ['Attendee', 'Platform'], members: ['emmanuelh'] }, { title: 'Season passes', labels: ['Host'] }] },
+      { title: 'Building', cards: [{ title: 'Host facelift', due: 60, labels: ['Host'], members: ['emmanuelh', 'andre'] }, { title: 'Per-event discounts', labels: ['Payments'], members: ['andre'] }] },
+      { title: 'Shipped', cards: [{ title: 'Guest checkout', labels: ['Attendee'] }, { title: 'Same-day withdrawals', labels: ['Payments'] }] },
+    ]);
+    cards += await seedBoard(ops, 'benji', 'December events', { Door: 'orange', Venue: 'green', Payout: 'yellow' }, [
+      { title: 'Planning', cards: [{ title: 'New Year party: door staff and scanners', due: 20, members: ['benji'], labels: ['Door'] }, { title: 'Comedy night: venue walkthrough', due: 6, members: ['victoria'], labels: ['Venue'] }] },
+      { title: 'This week', cards: [{ title: 'Wristbands for the jazz evening', due: 2, members: ['benji'], labels: ['Door'] }, { title: 'Brief the door team on mobile money at the gate', due: -1, members: ['joshua'], labels: ['Door'] }] },
+      { title: 'Settling', cards: [{ title: 'Kitwe show: organiser payout', due: 1, members: ['emmanueln'], labels: ['Payout'] }] },
+      { title: 'Done', cards: [{ title: 'Lusaka food market: scanners returned', labels: ['Door'] }] },
+    ]);
+    cards += await seedBoard(mkt, 'victoria', 'Content calendar · December', { Instagram: 'pink', TikTok: 'gray', WhatsApp: 'green', Radio: 'blue' }, [
+      { title: 'Ideas', cards: [{ title: '"How to pay with mobile money" explainer', labels: ['TikTok'] }, { title: 'Organiser spotlight series', labels: ['Instagram'] }] },
+      { title: 'Making', cards: [{ title: 'This weekend on Evoke: carousel', due: 1, members: ['victoria'], labels: ['Instagram'] }, { title: 'Creator reel with Chalo', due: 4, members: ['victoria', 'emmanueln'], labels: ['TikTok'] }] },
+      { title: 'Scheduled', cards: [{ title: 'New Year countdown story', due: 27, labels: ['Instagram', 'WhatsApp'] }, { title: 'Radio 5 weekend read-out', due: 2, labels: ['Radio'] }] },
+      { title: 'Posted', cards: [{ title: 'Comedy night recap', labels: ['Instagram'] }] },
+    ]);
+    const builds = await seedQa(eng);
+    console.log(`Seeded: 6 workspaces, ${orgs} organisations, ${cards} cards on 8 boards, ${builds} QA builds.`);
   }
   console.log('\nSign in as admin@evoke.test. Team accounts (same password, for seeing things as them):');
   for (const p of PEOPLE) console.log(`  ${p.email.padEnd(26)} ${p.name}`);

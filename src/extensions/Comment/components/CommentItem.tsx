@@ -18,6 +18,7 @@ import { ImageLightbox } from '~/extensions/Attachments/components/AttachmentThu
 import translations from '../translations/en.json';
 import { normalizeHttpUrlInput } from '~/common/utils/urlDisplayText';
 import { sanitizeUserGeneratedHtml } from '~/common/utils/sanitizeUserGeneratedHtml';
+import { initials as toInitials } from '../../../common/utils/initials';
 
 const LINK_CLASS_BUTTON = 'cd-link-button';
 const LINK_CLASS_CARD = 'cd-link-card';
@@ -306,10 +307,7 @@ interface Props {
 
 /** Generate initials from a display name or email. */
 function getInitials(name: string | null | undefined, email: string | null | undefined): string {
-  const source = name || email || '?';
-  const parts = source.split(/[\s@.]/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase();
+  return toInitials(name || email);
 }
 
 /** Consistent avatar colour based on user id. */

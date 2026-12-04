@@ -12,7 +12,15 @@ export interface EmailPayload {
   text: string;
 }
 
+// Test accounts (admin@evoke.test etc.) live on reserved domains that can never
+// receive mail: sending would only bounce and hurt evoke.black's reputation.
+const RESERVED = /\.(test|example|invalid|localhost)$/i;
+
 export async function send(payload: EmailPayload): Promise<void> {
+  if (RESERVED.test(payload.to.split('@')[1] ?? '')) {
+    await sendViaConsole(payload);
+    return;
+  }
   const useSes = await flags.isEnabled('SES_ENABLED');
   // Backboard: SES_ENABLED means "send email"; Resend carries it when configured.
   if (useSes && resendEnabled()) {

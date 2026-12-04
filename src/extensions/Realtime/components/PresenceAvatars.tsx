@@ -6,6 +6,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { RealtimeEvent } from '../client/socket';
 import translations from '../translations/en.json';
+import { initials as toInitials } from '../../../common/utils/initials';
 
 export interface PresenceUser {
   userId: string;
@@ -33,12 +34,7 @@ function colorFor(userId: string): string {
 }
 
 function initials(displayName: string): string {
-  return displayName
-    .split(' ')
-    .slice(0, 2)
-    .map((n) => n[0] ?? '')
-    .join('')
-    .toUpperCase();
+  return toInitials(displayName);
 }
 
 const PresenceAvatars: React.FC<PresenceAvatarsProps> = ({ boardId, lastEvent, fetchPresence }) => {

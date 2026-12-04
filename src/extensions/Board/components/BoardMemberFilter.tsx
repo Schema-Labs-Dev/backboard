@@ -3,15 +3,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { UserIcon, XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import { CheckIcon } from '@heroicons/react/24/solid';
+import { initials as toInitials } from '../../../common/utils/initials';
 
 const COLORS = ['bg-blue-600', 'bg-green-700', 'bg-purple-600', 'bg-pink-600', 'bg-amber-700'];
 
 function initials(displayName: string | null, email: string): string {
-  const name = displayName ?? email;
-  const parts = name.split(' ').filter(Boolean);
-  if (parts.length >= 2)
-    return `${(parts[0] ?? '').charAt(0)}${(parts[1] ?? '').charAt(0)}`.toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+  return toInitials(displayName ?? email);
 }
 
 export interface FilterMember {

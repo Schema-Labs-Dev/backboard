@@ -1,5 +1,6 @@
 // Chip rendered for a single @mention suggestion row in the dropdown.
 // Shows avatar (or initials fallback), nickname, and full name.
+import { initials as toInitials } from '../../utils/initials';
 interface Props {
   nickname: string;
   name: string;
@@ -17,12 +18,7 @@ const MentionChipRow = ({
   onSelect,
   onMouseEnter,
 }: Props) => {
-  const initials = name
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = toInitials(name);
 
   return (
     <div

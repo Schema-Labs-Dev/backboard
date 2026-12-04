@@ -19,6 +19,8 @@ export interface Swimlane {
   scheduledCards: Card[];
   /** Cards missing due_date — rendered as chips below the swimlane. */
   unscheduledCards: Card[];
+  /** How many of the list's cards have no due date (shown in the lane label). */
+  undatedCount?: number;
 }
 
 export interface TimelineHeaderProps {
@@ -61,6 +63,8 @@ export interface TimelineBarProps {
   dayWidth: number;
   /** Which vertical sub-row inside the swimlane to place the bar (0 = top). */
   rowIndex: number;
+  /** Start of today, to mark overdue bars. */
+  today?: Date;
   /** Optional optimistic override applied while the user is dragging. */
   dragOverride?: TimelineDragOverride;
   onCardClick: (cardId: string) => void;

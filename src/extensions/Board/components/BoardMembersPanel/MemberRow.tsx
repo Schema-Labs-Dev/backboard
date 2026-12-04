@@ -2,14 +2,12 @@
 // The remove button is disabled (with tooltip) when this is the last ADMIN.
 import { useState } from 'react';
 import type { BoardMember, BoardMemberRole } from '../../slices/boardMembersSlice';
+import { initials as toInitials } from '../../../../common/utils/initials';
 
 const ROLES: BoardMemberRole[] = ['ADMIN', 'MEMBER', 'VIEWER'];
 
 function initials(member: BoardMember): string {
-  const name = member.display_name ?? member.email;
-  const parts = name.split(' ').filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+  return toInitials(member.display_name ?? member.email);
 }
 
 interface Props {

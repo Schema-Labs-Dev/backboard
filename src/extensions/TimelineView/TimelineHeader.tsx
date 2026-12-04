@@ -149,9 +149,11 @@ function buildMonthColumns(
 /** Shared sticky label-column placeholder rendered in each header tier. */
 const StickyPlaceholder = ({ width }: { width: number }) => (
   <div
-    className="sticky left-0 z-10 shrink-0 border-r border-border bg-bg-surface"
+    className="sticky left-0 z-10 flex shrink-0 items-end border-r border-border bg-bg-surface px-4 pb-1.5 text-[11px] font-medium text-subtle"
     style={{ width }}
-  />
+  >
+    Lists
+  </div>
 );
 
 const TimelineHeader = ({
@@ -171,7 +173,7 @@ const TimelineHeader = ({
 
     return (
       <div
-        className="flex shrink-0 flex-col border-b border-border bg-bg-surface text-xs text-subtle"
+        className="sticky top-0 z-20 flex shrink-0 flex-col border-b border-border bg-bg-surface text-[11px] text-subtle"
         style={{ minWidth: labelWidth + totalWidth }}
         data-testid="timeline-header"
       >
@@ -199,8 +201,8 @@ const TimelineHeader = ({
               <div
                 key={col.dateKey}
                 style={{ width: col.widthPx, minWidth: col.widthPx }}
-                className={`flex flex-col items-center justify-center overflow-hidden border-r border-border py-1 ${
-                  col.isToday ? 'bg-blue-950/40 text-blue-300' : ''
+                className={`flex flex-col items-start justify-center overflow-hidden border-r border-border/60 px-2 py-1 ${
+                  col.isToday ? 'bg-[color-mix(in_srgb,var(--color-primary)_9%,transparent)] font-semibold text-primary' : ''
                 }`}
                 data-testid={col.isToday ? 'timeline-today-column' : undefined}
               >
@@ -222,7 +224,7 @@ const TimelineHeader = ({
 
   return (
     <div
-      className="flex shrink-0 border-b border-border bg-bg-surface text-xs text-subtle"
+      className="sticky top-0 z-20 flex h-9 shrink-0 border-b border-border bg-bg-surface text-[11px] text-subtle"
       style={{ minWidth: labelWidth + totalWidth }}
       data-testid="timeline-header"
     >
@@ -233,8 +235,8 @@ const TimelineHeader = ({
           <div
             key={col.dateKey}
             style={{ width: col.widthPx, minWidth: col.widthPx }}
-            className={`flex flex-col items-center justify-center overflow-hidden border-r border-border py-1 ${
-              col.isToday ? 'bg-blue-950/40 text-blue-300' : ''
+            className={`flex flex-col items-start justify-center overflow-hidden border-r border-border/60 px-2 py-1 ${
+              col.isToday ? 'bg-[color-mix(in_srgb,var(--color-primary)_9%,transparent)] font-semibold text-primary' : ''
             }`}
             data-testid={col.isToday ? 'timeline-today-column' : undefined}
           >

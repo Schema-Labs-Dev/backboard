@@ -1,8 +1,6 @@
-// TimelineZoomControl — toggle between Day, Week, and Month zoom levels.
-// Rendered in the TimelineView toolbar.
+// TimelineZoomControl — Day / Week / Month, as a quiet segmented control.
 import translations from './translations/en.json';
 import type { TimelineZoomControlProps, ZoomLevel } from './types';
-import Button from '../../common/components/Button';
 
 const ZOOM_LABELS: Record<ZoomLevel, string> = {
   day: translations['TimelineView.zoomDay'],
@@ -12,36 +10,30 @@ const ZOOM_LABELS: Record<ZoomLevel, string> = {
 
 const ZOOM_LEVELS: ZoomLevel[] = ['day', 'week', 'month'];
 
-const TimelineZoomControl = ({ zoom, onZoomChange }: TimelineZoomControlProps) => {
-  return (
-    <div
-      className="flex rounded border border-slate-700"
-      role="group"
-      aria-label={translations['TimelineView.zoomLabel']}
-      data-testid="timeline-zoom-control"
-    >
-      {ZOOM_LEVELS.map((level, i) => (
-        <Button
-          key={level}
-          variant="ghost"
-          onClick={() => {
-            onZoomChange(level);
-          }}
-          aria-pressed={zoom === level}
-          data-testid={`timeline-zoom-${level}`}
-          className={`px-3 py-1 text-xs rounded-none ${
-            i === 0 ? 'rounded-l' : i === ZOOM_LEVELS.length - 1 ? 'rounded-r' : ''
-          } ${
-            zoom === level
-              ? 'bg-blue-600 text-white hover:bg-blue-600' // [theme-exception] active zoom level
-              : 'text-subtle hover:text-subtle'
-          }`}
-        >
-          {ZOOM_LABELS[level]}
-        </Button>
-      ))}
-    </div>
-  );
-};
+const TimelineZoomControl = ({ zoom, onZoomChange }: TimelineZoomControlProps) => (
+  <div
+    className="flex h-7 items-center rounded-md bg-bg-sunken p-0.5"
+    role="group"
+    aria-label={translations['TimelineView.zoomLabel']}
+    data-testid="timeline-zoom-control"
+  >
+    {ZOOM_LEVELS.map((level) => (
+      <button
+        key={level}
+        type="button"
+        onClick={() => {
+          onZoomChange(level);
+        }}
+        aria-pressed={zoom === level}
+        data-testid={`timeline-zoom-${level}`}
+        className={`h-6 rounded px-2.5 text-xs font-medium transition-colors ${
+          zoom === level ? 'bg-bg-surface text-base ring-1 ring-border' : 'text-subtle hover:text-base'
+        }`}
+      >
+        {ZOOM_LABELS[level]}
+      </button>
+    ))}
+  </div>
+);
 
 export default TimelineZoomControl;

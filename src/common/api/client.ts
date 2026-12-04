@@ -13,6 +13,9 @@ export const setTokenGetter = (fn: () => string | null) => {
   tokenGetter = fn;
 };
 
+/** The current access token (the realtime socket reads it on every reconnect). */
+export const getAccessToken = (): string | null => tokenGetter?.() ?? null;
+
 // clearAuth callback is set lazily from main.tsx to avoid circular deps with store.
 export const setClearAuthCallback = (fn: () => void) => {
   clearAuthCallback = fn;

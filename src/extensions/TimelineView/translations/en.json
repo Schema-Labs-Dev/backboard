@@ -11,5 +11,5 @@
   "TimelineView.ariaResizeDue": "Resize due date",
   "TimelineView.todayMarkerLabel": "Today",
   "TimelineView.addDateRange": "Add date range",
-  "TimelineView.scheduledCount": "scheduled"
+  "TimelineView.scheduledCount": "dated"
 }

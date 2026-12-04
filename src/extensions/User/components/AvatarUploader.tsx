@@ -10,6 +10,7 @@ import {
   selectAvatarUploading,
 } from '../containers/ProfilePage/ProfilePage.duck';
 import translations from '../translations/en.json';
+import { initials as toInitials } from '../../../common/utils/initials';
 
 interface AvatarUploaderProps {
   avatarUrl: string | null;
@@ -17,13 +18,7 @@ interface AvatarUploaderProps {
 }
 
 function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .map((w) => w[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  return toInitials(name);
 }
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];

@@ -1,4 +1,5 @@
 // BoardMemberAvatars — stacked avatar row for board members (max 5 + overflow badge).
+import { initials as toInitials } from '../../../common/utils/initials';
 interface Member {
   id: string;
   display_name: string | null;
@@ -15,10 +16,7 @@ interface Props {
 const COLORS = ['bg-blue-600', 'bg-green-700', 'bg-purple-600', 'bg-pink-600', 'bg-amber-700'];
 
 function initials(member: Member): string {
-  const name = member.display_name ?? member.email;
-  const parts = name.split(' ').filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+  return toInitials(member.display_name ?? member.email);
 }
 
 const BoardMemberAvatars = ({ members, max = 5 }: Props) => {

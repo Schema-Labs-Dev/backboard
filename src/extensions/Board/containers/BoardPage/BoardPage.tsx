@@ -809,7 +809,7 @@ const BoardPage = () => {
     // Board page with a non-default tab
     const tabLabels: Record<string, string> = {
       activities: 'Activities',
-      'archived-cards': 'Archived Cards',
+      'archived-cards': 'Archived cards',
       'health-check': 'Health Check',
       documentation: 'Documentation',
     };
@@ -850,7 +850,7 @@ const BoardPage = () => {
   const tabs = [
     { id: 'board' as const, label: 'Board' },
     { id: 'activities' as const, label: 'Activities' },
-    { id: 'archived-cards' as const, label: 'Archived Cards' },
+    { id: 'archived-cards' as const, label: 'Archived cards' },
     // Health Check tab — only visible when feature flag is enabled (Sprint 116)
     ...(HEALTH_CHECK_ENABLED ? [{ id: 'health-check' as const, label: 'Health Check' }] : []),
     // Documentation tab — only visible when GitHub editing is enabled and URL is configured.

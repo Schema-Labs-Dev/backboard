@@ -8,6 +8,7 @@ import { LabelChip, contrastText } from './LabelChip';
 import { CardDatesPicker } from './CardDatesPicker';
 import CardValue from './CardValue';
 import { DEFAULT_LABEL_COLOR, LABEL_PRESET_COLORS } from '../constants/labelPresetColors';
+import { initials } from '../../../common/utils/initials';
 
 const MAX_VISIBLE = 3;
 
@@ -65,13 +66,7 @@ function usePopover() {
 }
 
 function getInitials(name: string | null, email: string) {
-  const src = name ?? email;
-  return src
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  return initials(name ?? email);
 }
 
 function formatDate(iso: string) {

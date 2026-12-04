@@ -3,6 +3,7 @@
 import { memo, useRef, useState } from 'react';
 import type { CardMember } from '../api';
 import { MemberAvatarPopover } from './MemberAvatarPopover';
+import { initials as toInitials } from '../../../common/utils/initials';
 
 interface Props {
   members: CardMember[];
@@ -35,12 +36,7 @@ function CardMemberAvatarsComponent({
   return (
     <div className="flex -space-x-1.5" aria-label="Assigned members">
       {visible.map((member) => {
-        const initials = (member.name ?? member.email)
-          .split(' ')
-          .map((p) => p[0])
-          .join('')
-          .slice(0, 2)
-          .toUpperCase();
+        const initials = toInitials(member.name ?? member.email);
         return (
           // [theme-exception] text-white on indigo-500 avatar background
           <button

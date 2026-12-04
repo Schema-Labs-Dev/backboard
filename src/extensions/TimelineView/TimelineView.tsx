@@ -1,28 +1,29 @@
-// TimelineView — root component for the Timeline (Gantt-style) board view (Sprint 54).
-// Displays a scrollable horizontal date axis (TimelineHeader) with one swimlane per list
-// (TimelineRow). Cards with both start_date and due_date are scheduled (bars rendered in
-// Iteration 7). Cards missing either date appear as unscheduled chips below their swimlane.
-// The Today button scrolls the timeline so the current date is centred in the viewport.
+// TimelineView — root component for the Timeline (Gantt-style) board view.
+// One swimlane per list on a scrollable date axis. Every card with a due date is
+// on it (overdue ones too); a card without a start date shows as a one-day bar
+// on its due date, with its title beside the bar when the bar is too short.
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import TimelineHeader from './TimelineHeader';
 import TimelineRow from './TimelineRow';
 import TimelineZoomControl from './TimelineZoomControl';
 import translations from './translations/en.json';
 import type { TimelineViewProps, ZoomLevel, Swimlane } from './types';
-import Button from '../../common/components/Button';
 
 /** Days to render before today — determines the origin of the date axis. */
 const DAYS_BEFORE_TODAY = 90;
-/** Total number of days in the timeline window (90 before + 275 after ≈ 1 year). */
-const TIMELINE_DAYS = 365;
+/** Total number of days in the timeline window (≈ 1 year). */
+const TIMELINE_DAYS = 371;
 /** Width in pixels per day at each zoom level. */
 const DAY_WIDTH: Record<ZoomLevel, number> = {
-  day: 60,
-  week: 14,
-  month: 4,
+  day: 56,
+  week: 20,
+  month: 5,
 };
 /** Fixed width of the sticky swimlane label column (px). */
-const LABEL_WIDTH = 160;
+const LABEL_WIDTH = 184;
+
+const iso = (d: Date) =>
+  `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const TimelineView = ({ cards, lists, onCardClick, addToast: _addToast }: TimelineViewProps) => {
   const [zoom, setZoom] = useState<ZoomLevel>('week');
@@ -34,97 +35,124 @@ const TimelineView = ({ cards, lists, onCardClick, addToast: _addToast }: Timeli
     return d;
   }, []);
 
-  // The first day rendered on the timeline axis.
+  // First day on the axis: 90 days back, moved to a Monday so weeks line up.
   const originDate = useMemo(() => {
     const d = new Date(today);
     d.setDate(d.getDate() - DAYS_BEFORE_TODAY);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
   }, [today]);
 
   const dayWidth = DAY_WIDTH[zoom];
+  const todayOffsetDays = Math.round((today.getTime() - originDate.getTime()) / 86400000);
 
-  // Centre today in the viewport on mount and whenever zoom changes.
+  // Put today a third of the way in, so what's coming has the most room.
   const scrollToToday = useCallback(() => {
     if (!scrollRef.current) return;
     const viewportWidth = scrollRef.current.clientWidth - LABEL_WIDTH;
-    const todayOffset = DAYS_BEFORE_TODAY * dayWidth - viewportWidth / 2;
-    scrollRef.current.scrollLeft = Math.max(0, todayOffset);
-  }, [dayWidth]);
+    scrollRef.current.scrollLeft = Math.max(0, todayOffsetDays * dayWidth - viewportWidth / 3);
+  }, [dayWidth, todayOffsetDays]);
 
-  // Auto-scroll to today when component first mounts or zoom changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     scrollToToday();
   }, [zoom]);
 
-  const todayIso = useMemo(() => today.toISOString().slice(0, 10), [today]);
-
-  // Group cards into swimlanes (one per list).
-  // Cards are only shown when their due_date is today or in the future.
-  // Cards with no due_date, a past due_date, or both dates in the past are hidden.
-  const swimlanes: Swimlane[] = useMemo(() => {
-    return Object.values(lists).map((list) => {
+  const { swimlanes, dated, undated } = useMemo(() => {
+    const first = iso(originDate);
+    let datedCount = 0;
+    let undatedCount = 0;
+    const lanes: Swimlane[] = Object.values(lists).map((list) => {
       const listCards = cards.filter((c) => c.list_id === list.id);
+      const scheduled = listCards
+        .filter((c) => !!c.due_date && c.due_date.slice(0, 10) >= first)
+        .map((c) => {
+          const due = c.due_date!.slice(0, 10);
+          const start = c.start_date?.slice(0, 10);
+          return start && start <= due ? c : { ...c, start_date: due };
+        });
+      const noDate = listCards.filter((c) => !c.due_date).length;
+      datedCount += scheduled.length;
+      undatedCount += noDate;
       return {
         listId: list.id,
         listTitle: list.title,
-        // Only cards with a due_date that is today or in the future are scheduled.
-        scheduledCards: listCards
-          .filter((c) => !!c.due_date && c.due_date >= todayIso)
-          .map((c) => (c.start_date ? c : { ...c, start_date: todayIso })),
-        // No unscheduled cards — cards with no due_date are not displayed.
+        scheduledCards: scheduled,
         unscheduledCards: [],
+        undatedCount: noDate,
       };
     });
-  }, [cards, lists, todayIso]);
+    return { swimlanes: lanes, dated: datedCount, undated: undatedCount };
+  }, [cards, lists, originDate]);
+
+  const totalWidth = LABEL_WIDTH + TIMELINE_DAYS * dayWidth;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden" data-testid="timeline-view">
-      {/* Toolbar — solid surface */}
-      <div className="flex items-center gap-3 border-b border-border bg-bg-surface px-4 py-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="text-xs text-subtle"
+    <div className="flex flex-1 flex-col overflow-hidden bg-bg-surface" data-testid="timeline-view">
+      <div className="flex items-center gap-2 border-b border-border px-4 py-2">
+        <button
+          type="button"
           onClick={scrollToToday}
           data-testid="timeline-today-button"
+          className="h-7 rounded-md border border-border px-2.5 text-xs font-medium text-base hover:bg-bg-overlay"
         >
           {translations['TimelineView.todayMarkerLabel']}
-        </Button>
+        </button>
         <TimelineZoomControl zoom={zoom} onZoomChange={setZoom} />
+        <span className="ml-auto text-xs text-subtle">
+          {dated} {dated === 1 ? 'card' : 'cards'} with dates
+          {undated > 0 ? ` · ${String(undated)} without` : ''}
+        </span>
       </div>
 
-      {/* Horizontally scrollable timeline canvas — transparent so board background shows below the rows */}
-      <div
-        ref={scrollRef}
-        className="flex flex-1 flex-col overflow-x-auto overflow-y-auto"
-        data-testid="timeline-scroll"
-      >
-        {/* Header and rows each carry their own bg-bg-surface so solid coverage extends to full scroll width */}
-        <TimelineHeader
-          zoom={zoom}
-          originDate={originDate}
-          totalDays={TIMELINE_DAYS}
-          dayWidth={dayWidth}
-          labelWidth={LABEL_WIDTH}
-          today={today}
-        />
-
-        {swimlanes.map((lane) => (
-          <TimelineRow
-            key={lane.listId}
-            swimlane={lane}
+      <div ref={scrollRef} className="flex-1 overflow-auto" data-testid="timeline-scroll">
+        <div className="relative min-h-full" style={{ width: totalWidth }}>
+          <TimelineHeader
             zoom={zoom}
             originDate={originDate}
             totalDays={TIMELINE_DAYS}
             dayWidth={dayWidth}
             labelWidth={LABEL_WIDTH}
             today={today}
-            onCardClick={onCardClick}
-            {...(_addToast !== undefined ? { addToast: _addToast } : {})}
           />
-        ))}
-        {/* Empty flex-1 remainder — transparent, lets board background image show through */}
+
+          {swimlanes.map((lane) => (
+            <TimelineRow
+              key={lane.listId}
+              swimlane={lane}
+              zoom={zoom}
+              originDate={originDate}
+              totalDays={TIMELINE_DAYS}
+              dayWidth={dayWidth}
+              labelWidth={LABEL_WIDTH}
+              today={today}
+              onCardClick={onCardClick}
+              {...(_addToast !== undefined ? { addToast: _addToast } : {})}
+            />
+          ))}
+
+          {/* The label column runs to the bottom so the page never ends in a void. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute bottom-0 left-0 top-0 border-r border-border"
+            style={{ width: LABEL_WIDTH }}
+          />
+
+          {/* Today line, through the header and every lane. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute bottom-0 top-0 z-[5] w-px bg-primary opacity-60"
+            style={{ left: LABEL_WIDTH + todayOffsetDays * dayWidth + dayWidth / 2 }}
+          />
+
+          {dated === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 top-40 flex justify-center" style={{ paddingLeft: LABEL_WIDTH }}>
+              <p className="rounded-lg border border-border bg-bg-surface px-4 py-3 text-sm text-subtle">
+                No dates yet. Give a card a due date and it shows up here.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

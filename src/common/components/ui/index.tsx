@@ -3,6 +3,7 @@
 
 import type { ReactNode } from 'react';
 import { cn } from '~/common/utils/cn';
+import { initials as toInitials } from '../../utils/initials';
 
 /** Title, a line under it, and the page's actions on the right. */
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
@@ -52,12 +53,7 @@ const AVATAR_TONES = [
 /** A round initial (or photo), coloured the same for the same person every time. */
 export function Avatar({ name, src, size = 32, className }: { name: string; src?: string | null; size?: number; className?: string }) {
   const key = Array.from(name).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const initials = name
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join('');
+  const initials = toInitials(name);
   return (
     <span
       className={cn('inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold', AVATAR_TONES[key % AVATAR_TONES.length], className)}

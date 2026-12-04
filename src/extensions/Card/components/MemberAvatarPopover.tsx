@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Spinner from '~/common/components/Spinner';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { initials } from '../../../common/utils/initials';
 
 interface Member {
   id: string;
@@ -22,13 +23,7 @@ interface Props {
 }
 
 function getInitials(name: string | null, email: string): string {
-  const src = name ?? email;
-  return src
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  return initials(name ?? email);
 }
 
 export const MemberAvatarPopover = ({ member, isSelf, onRemove, onClose, anchorRef }: Props) => {
