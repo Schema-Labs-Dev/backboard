@@ -45,6 +45,7 @@ export default function TopBar({ onOpenDrawer, drawerOpen, showDrawerToggle = tr
         onClick={openSearch}
         className="group flex h-10 w-full max-w-[520px] items-center gap-2.5 rounded-xl border border-border bg-bg-overlay px-3 text-left text-sm text-subtle transition-colors hover:border-border-strong hover:bg-bg-surface md:mx-auto"
         aria-label="Search Backboard"
+        data-tour="search"
       >
         <MagnifyingGlassIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
         <span className="flex-1 truncate">Search boards, cards and people</span>

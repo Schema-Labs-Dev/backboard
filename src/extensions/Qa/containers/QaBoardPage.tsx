@@ -149,6 +149,7 @@ function CopyAddBuildPrompt({ workspaceId }: { workspaceId: string }) {
         }
       }}
       title="Copies a prompt for your agent: it writes this build's qa-template.md and adds it here through MCP"
+      data-tour="qa-add-build"
       className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-gradient-to-b from-[#378EFF] to-[#0062E1] px-3.5 text-[13px] font-semibold text-white hover:brightness-105"
     >
       {copied ? <CheckIcon className="h-4 w-4" /> : <ClipboardDocumentIcon className="h-4 w-4" />}

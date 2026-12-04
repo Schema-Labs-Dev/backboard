@@ -19,6 +19,7 @@ const NotificationBell: FC<Props> = ({ onClick }) => {
     <button
       onClick={onClick}
       className="relative p-2 rounded-full hover:bg-bg-surface transition-colors text-subtle hover:text-base"
+      data-tour="notifications"
       aria-label={
         hasUnread
           ? translations['Notifications.ariaUnread'].replace('{count}', label)

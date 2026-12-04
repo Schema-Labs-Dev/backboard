@@ -20,6 +20,7 @@ import {
   PlusIcon,
   RectangleStackIcon,
   Squares2X2Icon,
+  SparklesIcon,
   SunIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
@@ -181,6 +182,7 @@ export default function CommandMenu({
         },
       },
       { id: 'profile', group: 'Preferences', label: 'Your profile', icon: DocumentTextIcon, keywords: 'account name avatar', run: go('/settings/profile') },
+      { id: 'tour', group: 'Preferences', label: 'Take the tour', icon: SparklesIcon, keywords: 'tutorial help onboarding guide intro', run: () => { onClose(); window.dispatchEvent(new Event('backboard:tour')); } },
       { id: 'agents', group: 'Preferences', label: 'Connect an agent (MCP)', icon: CommandLineIcon, keywords: 'claude cursor api token mcp ai', run: go('/settings/api-tokens') },
     ];
 

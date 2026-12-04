@@ -193,7 +193,7 @@ export default function HomePage() {
     <div className="mx-auto w-full max-w-[1280px] px-6 py-8">
       {header}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-tour="overview-tiles">
         <Tile icon={ExclamationTriangleIcon} label="Overdue" value={overdue.length} hint={overdue.length ? 'Yours, late' : 'Nothing late'} tone="red" to={`${base}/follow-ups`} />
         <Tile icon={CalendarDaysIcon} label="Due today" value={today.length} hint={`${myTasks.length} open in total`} tone="amber" to={`${base}/follow-ups`} />
         <Tile icon={BuildingStorefrontIcon} label="Need attention" value={attention.length} hint={mineNeeding ? `${mineNeeding} you lead` : 'Across the team'} tone="blue" to={`${base}/team`} />
@@ -393,7 +393,7 @@ function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-tour="overview-tiles">
         <Tile icon={UserIcon} label="On you" value={t.mine} hint={t.mine ? 'Open cards you are on' : 'Nothing assigned to you'} tone="blue" to={boardsHref} />
         <Tile icon={CalendarDaysIcon} label="Due this week" value={t.dueSoon} hint={`${t.open} open cards in all`} tone="amber" to={boardsHref} />
         <Tile icon={ExclamationTriangleIcon} label="Overdue" value={t.overdue} hint={t.overdue ? 'Past their due date' : 'Nothing late'} tone="red" to={boardsHref} />

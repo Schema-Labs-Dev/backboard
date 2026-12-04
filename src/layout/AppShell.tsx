@@ -17,6 +17,7 @@ import Spinner from '~/common/components/Spinner';
 import { preloadPages } from '~/routing/lazyPage';
 import TopBar from '~/layout/TopBar';
 import CommandPalette from '~/common/components/CommandMenu';
+import ProductTour from '~/common/components/ProductTour';
 import InviteExternalUserModal from '~/extensions/AdminInvite/InviteExternalUserModal';
 import type { SearchResult } from '~/extensions/Search/api';
 import translations from '~/common/translations/en.json';
@@ -241,6 +242,9 @@ export default function AppShell() {
           onSelect={handleSearchSelect}
         />
       )}
+
+      {/* First-visit guided tour (replay from ⌘K). */}
+      <ProductTour />
 
       {/* Admin invite modal — rendered globally so it's accessible from anywhere */}
       <InviteExternalUserModal />
