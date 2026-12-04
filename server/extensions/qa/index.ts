@@ -31,8 +31,8 @@ import { readModules } from '../workspace/common/types';
 import { presignGetUrl } from '../attachment/common/presign';
 import { presignPut } from '../attachment/mods/s3/presignPut';
 import { s3Client, s3Config } from '../attachment/common/config/s3';
-import { parseTemplate, TemplateError } from '../../../src/extensions/Qa/lib/template';
-import { buildSlug, reportMarkdown } from '../../../src/extensions/Qa/lib/report';
+import { parseTemplate, TemplateError } from './lib/template';
+import { buildSlug, reportMarkdown } from './lib/report';
 
 const RESULT_STATUSES = ['pass', 'fail', 'blocked', 'skip'];
 const BUILD_STATUSES = ['testing', 'needs_fixes', 'passed', 'released'];

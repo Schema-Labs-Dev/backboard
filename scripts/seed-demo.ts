@@ -28,13 +28,15 @@ const pick = <T>(list: T[], i: number) => list[i % list.length]!;
 
 // ── People ─────────────────────────────────────────────────────────────────
 const PEOPLE = [
-  { key: 'admin', name: 'Admin Test', email: 'admin@evoke.test' },
-  { key: 'nkhuwa', name: 'Nkhuwa (test)', email: 'nkhuwa.test@evoke.test' },
-  { key: 'benji', name: 'Benji (test)', email: 'benji.test@evoke.test' },
-  { key: 'thandi', name: 'Thandi (test)', email: 'thandi.test@evoke.test' },
-  { key: 'eng', name: 'Engineer Test', email: 'eng.test@evoke.test' },
-  { key: 'qa', name: 'QA Tester', email: 'qa.test@evoke.test' },
-  { key: 'ops', name: 'Ops Test', email: 'ops.test@evoke.test' },
+  { key: 'admin', name: 'Admin', email: 'admin@evoke.test' },
+  { key: 'joshua', name: 'Joshua', email: 'joshua@evoke.test' },
+  { key: 'emmanueln', name: 'Emmanuel N.', email: 'emmanueln@evoke.test' },
+  { key: 'benji', name: 'Benji', email: 'benji@evoke.test' },
+  { key: 'victoria', name: 'Victoria', email: 'victoria@evoke.test' },
+  { key: 'emmanuelh', name: 'Emmanuel H.', email: 'emmanuelh@evoke.test' },
+  { key: 'andre', name: 'André', email: 'andre@evoke.test' },
+  { key: 'tyrique', name: 'Tyrique', email: 'tyrique@evoke.test' },
+  { key: 'bernard', name: 'Bernard', email: 'bernard@evoke.test' },
 ] as const;
 type Key = (typeof PEOPLE)[number]['key'];
 
@@ -101,8 +103,9 @@ const ORGS: { name: string; type: string; segment: string; city: string; tier: '
   { name: 'Wildfire Productions', type: 'partner', segment: 'Agencies', city: 'Lusaka', tier: 'A', found: 'Books international acts; last show sold on another platform.', first: 'Pitch for their next international act.' },
 ];
 const STAGE_PLAN = ['New', 'New', 'Researched', 'Contacted', 'Contacted', 'In conversation', 'In conversation', 'Meeting', 'Onboarding', 'Won', 'Lost', 'Researched'];
-const OWNER_BY_TYPE: Record<string, Key> = { partner: 'nkhuwa', sponsor: 'nkhuwa', media: 'nkhuwa', venue: 'benji', event_holder: 'benji', creator: 'thandi' };
+const OWNER_BY_TYPE: Record<string, Key> = { partner: 'emmanueln', sponsor: 'emmanueln', media: 'emmanueln', venue: 'benji', event_holder: 'benji', creator: 'victoria' };
 const FIRST_NAMES = ['Mutale', 'Chanda', 'Bwalya', 'Mwape', 'Natasha', 'Kondwani', 'Lubasi', 'Musonda', 'Taonga', 'Chipo', 'Mulenga', 'Sepo'];
+const SURNAMES = ['Banda', 'Phiri', 'Mwale', 'Tembo', 'Zulu', 'Lungu', 'Daka', 'Mbewe', 'Sakala', 'Chilufya'];
 const ROLES = ['Owner', 'Events manager', 'Bookings', 'Marketing lead', 'Manager', 'Promoter'];
 const LOGS = [
   ['whatsapp', 'Sent a short intro with the venue pack; they asked about fees.'],
@@ -118,8 +121,8 @@ async function seedCrm(ws: string) {
   const stage = (name: string) => stages.find((s) => s.name === name)!;
   let made = 0;
   for (const [i, o] of ORGS.entries()) {
-    const owner = OWNER_BY_TYPE[o.type] ?? 'nkhuwa';
-    const helpers: Key[] = i % 4 === 0 ? [owner, owner === 'benji' ? 'nkhuwa' : 'benji'] : [owner];
+    const owner = OWNER_BY_TYPE[o.type] ?? 'emmanueln';
+    const helpers: Key[] = i % 4 === 0 ? [owner, owner === 'benji' ? 'emmanueln' : 'benji'] : [owner];
     const target = pick(STAGE_PLAN, i);
     const org = await api(owner, 'POST', `/workspaces/${ws}/crm/organisations`, {
       name: o.name,
@@ -132,7 +135,7 @@ async function seedCrm(ws: string) {
       instagram: o.ig,
       whatWeFound: o.found,
       notes: `First move: ${o.first}`,
-      source: 'Demo data (fictional)',
+      source: pick(['Instagram', 'Ticketing sites', 'Referral', 'Facebook events', 'Web research'], i),
       assigneeIds: helpers.map((k) => ids.get(k)),
       ...(target === 'New' && i % 3 === 0 ? {} : { nextStep: { title: o.first.split(':')[0]!.slice(0, 80), dueAt: i % 5 === 0 ? ago(3 + (i % 4)) : ahead(1 + (i % 6)), assigneeId: ids.get(owner) } }),
     });
@@ -140,7 +143,7 @@ async function seedCrm(ws: string) {
     // People there.
     for (let c = 0; c < 1 + (i % 2); c++) {
       const first = pick(FIRST_NAMES, i * 2 + c);
-      await api(owner, 'POST', `/workspaces/${ws}/crm/organisations/${org.id}/contacts`, { name: `${first} (demo)`, role: pick(ROLES, i + c), isPrimary: c === 0 });
+      await api(owner, 'POST', `/workspaces/${ws}/crm/organisations/${org.id}/contacts`, { name: `${first} ${pick(SURNAMES, i + c)}`, role: pick(ROLES, i + c), isPrimary: c === 0 });
     }
     // History.
     const logs = target === 'New' ? 0 : 1 + (i % 3);
@@ -157,7 +160,7 @@ async function seedCrm(ws: string) {
     }
     // Team discussion on some.
     if (i % 3 === 1) {
-      await api('admin', 'POST', `/workspaces/${ws}/crm/organisations/${org.id}/comments`, { body: `@[${PEOPLE.find((p) => p.key === owner)!.name}](${ids.get(owner)}) can we bring this to Friday's pipeline review?` });
+      await api('joshua', 'POST', `/workspaces/${ws}/crm/organisations/${org.id}/comments`, { body: `@[${PEOPLE.find((p) => p.key === owner)!.name}](${ids.get(owner)}) can we bring this to Friday's pipeline review?` });
       await api(owner, 'POST', `/workspaces/${ws}/crm/organisations/${org.id}/comments`, { body: 'Yes, I will have the numbers from their last event by then.' });
     }
     // Finish a task with an outcome on some, so the timeline and on-time rate show.
@@ -192,9 +195,9 @@ async function seedQa(ws: string) {
   const files = readdirSync(dir).filter((f) => f.endsWith('.md')).sort().slice(-3);
   const statuses = ['testing', 'needs_fixes', 'passed'];
   for (const [i, f] of files.entries()) {
-    const imported = await api('eng', 'POST', `/workspaces/${ws}/qa/builds`, undefined, readFileSync(join(dir, f), 'utf8'));
-    const build = await api('eng', 'GET', `/workspaces/${ws}/qa/builds/${imported.id}`);
-    for (const [r, tester] of (['qa', 'eng'] as Key[]).entries()) {
+    const imported = await api('emmanuelh', 'POST', `/workspaces/${ws}/qa/builds`, undefined, readFileSync(join(dir, f), 'utf8'));
+    const build = await api('emmanuelh', 'GET', `/workspaces/${ws}/qa/builds/${imported.id}`);
+    for (const [r, tester] of (['bernard', 'tyrique'] as Key[]).entries()) {
       const run = await api(tester, 'POST', `/workspaces/${ws}/qa/builds/${imported.id}/runs`, { device: r === 0 ? 'iPhone 13' : 'Samsung A54' });
       const share = i === 0 ? 0.45 : 0.9 - r * 0.3;
       const todo = build.cases.slice(0, Math.floor(build.cases.length * share));
@@ -210,7 +213,7 @@ async function seedQa(ws: string) {
       if (r === 0) await api(tester, 'POST', `/workspaces/${ws}/qa/runs/${run.id}/feedback`, { kind: 'improvement', title: 'Show the event date on the ticket card', body: 'I had to open the ticket to see when it is.', severity: 'low' });
       if (share > 0.8) await api(tester, 'PATCH', `/workspaces/${ws}/qa/runs/${run.id}`, { finished: true, notes: 'Felt quick; payments are the weak spot.' });
     }
-    await api('eng', 'PATCH', `/workspaces/${ws}/qa/builds/${imported.id}`, { status: pick(statuses, i) });
+    await api('emmanuelh', 'PATCH', `/workspaces/${ws}/qa/builds/${imported.id}`, { status: pick(statuses, i) });
   }
   return files.length;
 }
@@ -225,32 +228,32 @@ async function main() {
     const company = await api('admin', 'POST', '/workspaces', { name: DEMO, type: 'company' });
     const eng = await api('admin', 'POST', '/workspaces', { name: 'Engineering', type: 'engineering' });
     const ops = await api('admin', 'POST', '/workspaces', { name: 'Operations', type: 'operations' });
-    await addMembers(company.id, { nkhuwa: 'ADMIN', benji: 'MEMBER', thandi: 'MEMBER', eng: 'MEMBER', qa: 'MEMBER', ops: 'MEMBER' });
-    await addMembers(eng.id, { eng: 'ADMIN', qa: 'MEMBER', nkhuwa: 'VIEWER' });
-    await addMembers(ops.id, { ops: 'ADMIN', benji: 'MEMBER', thandi: 'MEMBER' });
+    await addMembers(company.id, { joshua: 'ADMIN', emmanueln: 'MEMBER', benji: 'MEMBER', victoria: 'MEMBER', emmanuelh: 'MEMBER', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER' });
+    await addMembers(eng.id, { emmanuelh: 'ADMIN', andre: 'MEMBER', tyrique: 'MEMBER', bernard: 'MEMBER', joshua: 'VIEWER' });
+    await addMembers(ops.id, { joshua: 'ADMIN', benji: 'MEMBER', victoria: 'MEMBER', emmanueln: 'MEMBER' });
 
     const orgs = await seedCrm(company.id);
-    const c1 = await seedBoard(company.id, 'nkhuwa', 'Partnerships', [
-      { title: 'Ideas', cards: [{ title: 'Creator promo-code programme', members: ['thandi'] }, { title: 'Radio "on Evoke this weekend" segment' }] },
-      { title: 'In progress', cards: [{ title: 'Venue partner pack v2', due: 3, members: ['benji'] }, { title: 'Brewery house-nights proposal', due: -2, members: ['nkhuwa'] }] },
+    const c1 = await seedBoard(company.id, 'emmanueln', 'Partnerships', [
+      { title: 'Ideas', cards: [{ title: 'Creator promo-code programme', members: ['victoria'] }, { title: 'Radio "on Evoke this weekend" segment' }] },
+      { title: 'In progress', cards: [{ title: 'Venue partner pack v2', due: 3, members: ['benji'] }, { title: 'Brewery house-nights proposal', due: -2, members: ['emmanueln'] }] },
       { title: 'Done', cards: [{ title: 'Fee sheet for agencies' }] },
     ]);
-    const c2 = await seedBoard(eng.id, 'eng', 'Host app sprint 13', [
+    const c2 = await seedBoard(eng.id, 'emmanuelh', 'Host app sprint 13', [
       { title: 'Backlog', cards: [{ title: 'Offline scanning queue' }, { title: 'Organiser payouts history screen' }, { title: 'Dark mode for the host app' }] },
-      { title: 'To do', cards: [{ title: 'Fix ticket scan latency on Android', due: 2, members: ['eng'] }, { title: 'Refund flow for cancelled events', due: 5 }] },
-      { title: 'In progress', cards: [{ title: 'Mobile money checkout retries', due: 1, members: ['eng'], desc: 'Retry the provider status check before marking a payment failed.' }, { title: 'Seat maps for the jazz society', members: ['eng'] }] },
-      { title: 'In review', cards: [{ title: 'Guest checkout: phone validation', members: ['qa'] }] },
-      { title: 'Done', cards: [{ title: 'Ticket email template refresh' }, { title: 'Crash on back from ticket screen', members: ['qa'] }] },
+      { title: 'To do', cards: [{ title: 'Fix ticket scan latency on Android', due: 2, members: ['andre'] }, { title: 'Refund flow for cancelled events', due: 5 }] },
+      { title: 'In progress', cards: [{ title: 'Mobile money checkout retries', due: 1, members: ['andre'], desc: 'Retry the provider status check before marking a payment failed.' }, { title: 'Seat maps for the jazz society', members: ['tyrique'] }] },
+      { title: 'In review', cards: [{ title: 'Guest checkout: phone validation', members: ['bernard'] }] },
+      { title: 'Done', cards: [{ title: 'Ticket email template refresh' }, { title: 'Crash on back from ticket screen', members: ['bernard'] }] },
     ]);
-    const c3 = await seedBoard(ops.id, 'ops', 'December events', [
-      { title: 'Planning', cards: [{ title: 'New Year party: door staff and scanners', due: 20, members: ['ops'] }, { title: 'Comedy night: venue walkthrough', due: 6 }] },
-      { title: 'This week', cards: [{ title: 'Print wristbands for the jazz evening', due: 2, members: ['ops'] }, { title: 'Brief door team on mobile money at the gate', due: -1 }] },
+    const c3 = await seedBoard(ops.id, 'joshua', 'December events', [
+      { title: 'Planning', cards: [{ title: 'New Year party: door staff and scanners', due: 20, members: ['benji'] }, { title: 'Comedy night: venue walkthrough', due: 6 }] },
+      { title: 'This week', cards: [{ title: 'Print wristbands for the jazz evening', due: 2, members: ['benji'] }, { title: 'Brief door team on mobile money at the gate', due: -1 }] },
       { title: 'Done', cards: [{ title: 'Kitwe show settlement' }] },
     ]);
     const builds = await seedQa(eng.id);
     console.log(`Seeded: ${orgs} organisations, ${c1 + c2 + c3} cards on 3 boards, ${builds} QA builds.`);
   }
-  console.log('\nTest accounts (all share one password):');
+  console.log('\nSign in as admin@evoke.test. Team accounts (same password, for seeing things as them):');
   for (const p of PEOPLE) console.log(`  ${p.email.padEnd(26)} ${p.name}`);
   if (!process.env.SEED_PASSWORD) console.log(`\nPassword: ${PASSWORD}   (shown once; set SEED_PASSWORD to choose it)`);
   await db.destroy();
